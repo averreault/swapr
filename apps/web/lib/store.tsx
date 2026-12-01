@@ -232,18 +232,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const liked: LikedProposal = { ...p, likeKind: kind };
       record([swipeRecord(viewerId, p, decision, p.me.compatibility.score, { proposal: decision === "yes" ? liked : undefined })]);
       if (decision === "no") return "passed";
-      // Demo counterpart: if this trade works for them, they accept the like
-      // a moment later and the negotiation opens in Trades.
-      if (theyWouldAccept(p)) {
-        const who = p.them.userId;
-        setTimeout(() => {
-          const stillLiked = swipesRef.current.some((s) => s.userId === viewerId && s.proposalKey === p.key && s.decision === "yes");
-          if (!stillLiked) return;
-          record([swipeRecord(who, p, "yes", p.them.compatibility.score, { simulated: true })]);
-          openTrade(liked, viewerId, who);
-          setNotice(`${userName(who)} accepted your like for ${p.them.gives.entry.name}. Negotiate in Trades.`);
-        }, 2500);
-      }
+      // The like waits in "You liked" until the other collector accepts it
+      // (simulateReply in the demo). Nothing is auto-approved.
       return "pending";
     },
     [viewerId, record, openTrade, setNotice],

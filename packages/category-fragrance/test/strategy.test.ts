@@ -66,7 +66,7 @@ describe("modes give different feeds", () => {
   const feed = (viewerId: string, mode: "familiar" | "discovery", offer?: string[]) =>
     findTrades({ plugin: fragrancePlugin, catalog: seed.catalog, comps: seed.comps, itemsByUser: seed.itemsByUser, viewerId, mode, offerItemIds: offer, limit: 5 });
 
-  it("Familiar and Discovery rarely share their top pick", () => {
+  it("Familiar and Discovery rarely share their top pick", { timeout: 60_000 }, () => {
     let same = 0, n = 0;
     for (const u of seed.users) {
       const f = feed(u.id, "familiar"), d = feed(u.id, "discovery");

@@ -2,7 +2,7 @@
 
 import { profileAfterTrade, readTags, type CollectionProfile, type TradeProposal, type WeightedSetFeature } from "@qzips/core";
 import { useMemo } from "react";
-import { labelFor, plugin, trustGrade, wheelSpec } from "@/lib/category";
+import { labelFor, plugin, wheelSpec } from "@/lib/category";
 import { profileOf, resolvedItemsOf } from "@/lib/engine";
 import { useStore } from "@/lib/store";
 import { FeatureInfo } from "./TradeParts";
@@ -48,8 +48,6 @@ function pros(p: TradeProposal, before: CollectionProfile, after: CollectionProf
   const rating = Number(entry.meta?.rating);
   if (rating >= 4.0) out.push(`Well rated: ${rating.toFixed(1)}★ from ${entry.dataPoints.toLocaleString()} ratings`);
 
-  const trust = trustGrade(entry);
-  if (trust && (trust.grade === "A" || trust.grade === "B")) out.push(`Trusted brand (trust ${trust.grade})`);
 
   const fill = p.them.gives.item.fill;
   if (fill >= 0.75) out.push(`Mostly full: about ${Math.round(fill * 100)}% left`);

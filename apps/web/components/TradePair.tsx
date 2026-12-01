@@ -6,7 +6,6 @@ import { itemSubtitle, labelFor, plugin } from "@/lib/category";
 import { userName } from "@/lib/engine";
 import { BottleArt } from "./BottleArt";
 import {
-  BottleSeasons,
   BrandLine,
   Description,
   entryMainSeasonDist,
@@ -172,7 +171,6 @@ export function ScorecardFlipCard({
             </div>
             <Description entry={entry} />
             {flipped && <NotePyramid entry={entry} compact />}
-            {flipped && <BottleSeasons entry={entry} compact />}
             <RetailLine entry={entry} />
             {flipped && <FitRadar entry={entry} viewerId={viewerId} excludeItemId={excludeItemId} />}
           </div>

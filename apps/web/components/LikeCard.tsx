@@ -5,7 +5,7 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import { CategoryChip, itemSubtitle, plugin } from "@/lib/category";
 import { userName } from "@/lib/engine";
 import { BottleArt } from "./BottleArt";
-import { BottleSeasons, BrandLine, Description, entryMainSeasonDist, FitRadar, MainSeasonBadge, NotePyramid, RatingLine } from "./Facts";
+import { BrandLine, Description, entryMainSeasonDist, FitRadar, MainSeasonBadge, NotePyramid, RatingLine } from "./Facts";
 import { useFlipHeight } from "./useFlipHeight";
 import { Swatch, topTags } from "./TradeParts";
 
@@ -22,7 +22,7 @@ interface Props {
 /**
  * Hinge-style like card. Front: the bottle, its name and who liked you.
  * Tap to flip to its scorecard: main season and a big season wheel, what you
- * give and get, a short description, brand trust and the color-coded notes.
+ * give and get, a short description, the color-coded notes and how it fits.
  */
 export function LikeCard({ proposal: p, viewerId, direction, actions }: Props) {
   const [flipped, setFlipped] = useState(false);
@@ -89,7 +89,6 @@ export function LikeCard({ proposal: p, viewerId, direction, actions }: Props) {
 
           <Description entry={entry} clamp={3} />
           {flipped && <NotePyramid entry={entry} compact />}
-          {flipped && <BottleSeasons entry={entry} small />}
 
           <div className="give-get">
             <div>

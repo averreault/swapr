@@ -127,26 +127,11 @@ export function BottleSeasons({ entry, compact = false, small = false }: { entry
   );
 }
 
-/**
- * Brand name with its trust grade on the same line, in the same color,
- * e.g. "CHANEL · TRUST A ⓘ".
- */
-export function BrandLine({ entry, info: withInfo = true }: { entry: CatalogEntry; /** false inside clickable card fronts (no nested buttons). */ info?: boolean }) {
-  const t = trustGrade(entry);
-  const info = SCORE_INFO.trust!;
+/** Brand name line on cards and scorecards. */
+export function BrandLine({ entry }: { entry: CatalogEntry; /** kept for call-site compatibility */ info?: boolean }) {
   return (
     <div className="eyebrow brand-line">
       <span className="brand-name">{entry.brand}</span>
-      {t && (
-        <span className="brand-trust">
-          <span aria-hidden>·</span> Trust {t.grade}
-          {withInfo && <InfoTip label={`Brand trust ${t.grade}: what does it mean?`}>
-            <b>{info.title}</b>
-            <div>{info.body}</div>
-            <div className="info-scale"><span>{entry.brand}: {t.score} / 100</span></div>
-          </InfoTip>}
-        </span>
-      )}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo } from "react";
-import { incomingLikesFor, tasteSummary, users } from "@/lib/engine";
+import { incomingLikesFor, users } from "@/lib/engine";
 import { useStore } from "@/lib/store";
 
 const LINKS = [
@@ -45,7 +45,7 @@ export function Nav() {
         <span className="subtle">Viewing as</span>
         <select value={viewerId} onChange={(e) => setViewerId(e.target.value)}>
           {users.map((u) => (
-            <option key={u.id} value={u.id}>{u.displayName} — {tasteSummary(u.id)}</option>
+            <option key={u.id} value={u.id}>{u.displayName}</option>
           ))}
         </select>
       </label>

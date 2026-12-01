@@ -2,7 +2,7 @@
 
 import { readDistribution, readTagGroups, type DistributionFeature, type WeightedSetFeature } from "@qzips/core";
 import { useMemo, useState } from "react";
-import { axisExtras, itemSubtitle, labelFor, plugin, retailFacts, seasonExtras, trustGrade } from "@/lib/category";
+import { axisExtras, itemSubtitle, labelFor, plugin, retailFacts, seasonExtras } from "@/lib/category";
 import { dominantAccords, NoteChip } from "./Facts";
 import { ChartInfo } from "./TradeParts";
 import { catalog, compareEntries, entries } from "@/lib/engine";
@@ -125,7 +125,6 @@ export function Compare() {
               <tr><td className="subtle">Per fl oz</td><td className="tabular">${retailFacts(A).perOz.toFixed(2)}</td><td className="tabular">${retailFacts(B).perOz.toFixed(2)}</td></tr>
               <tr><td className="subtle">Type</td><td>{itemSubtitle(A.meta)}</td><td>{itemSubtitle(B.meta)}</td></tr>
               <tr><td className="subtle">Rating</td><td className="tabular">{A.meta?.rating} ({A.dataPoints.toLocaleString()})</td><td className="tabular">{B.meta?.rating} ({B.dataPoints.toLocaleString()})</td></tr>
-              <tr><td className="subtle">Brand trust</td><td>{trustGrade(A)?.grade ?? "—"}</td><td>{trustGrade(B)?.grade ?? "—"}</td></tr>
             </tbody>
           </table>
         </section>
