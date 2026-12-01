@@ -1,19 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { plugin } from "@/lib/category";
+import { RECOMMENDATION_MODES } from "@qzips/core";
+import { MODE_COPY, plugin } from "@/lib/category";
 import { feedFor, resolvedItemsOf, userName } from "@/lib/engine";
 import { useStore } from "@/lib/store";
 import { TradeCard } from "./TradeCard";
 import { TradeInsight } from "./TradeInsight";
 
 export function Discover() {
-  const { viewerId, explore, setExplore, offerIds, toggleOffer, clearOffer, swiped, swipe, undo } = useStore();
+  const { viewerId, mode, setMode, offerIds, toggleOffer, clearOffer, swiped, swipe, undo } = useStore();
   const [toast, setToast] = useState<string | null>(null);
   const mine = useMemo(() => resolvedItemsOf(viewerId), [viewerId]);
   const tradeable = mine.filter((r) => r.item.availability !== "keep");
 
-  const feed = useMemo(() => feedFor(viewerId, { explore, offerIds }), [viewerId, explore, offerIds]);
+  const feed = useMemo(() => feedFor(viewerId, { mode, offerIds }), [viewerId, mode, offerIds]);
   const queue = feed.filter((p) => !swiped.has(p.key));
   const current = queue[0];
 
@@ -56,20 +57,22 @@ export function Discover() {
             </div>
           </div>
           <div>
-            <div className="eyebrow">Discovery dial</div>
-            <div className="dial" style={{ marginTop: 6 }}>
-              <span>More of what I love</span>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={explore}
-                onChange={(e) => setExplore(Number(e.target.value))}
-                aria-label="Familiar to adventurous"
-              />
-              <span>Surprise me</span>
+            <div className="eyebrow">Recommendation mode</div>
+            <div className="modes" role="radiogroup" aria-label="Recommendation mode" style={{ marginTop: 6 }}>
+              {RECOMMENDATION_MODES.map((m) => (
+                <button
+                  key={m}
+                  role="radio"
+                  aria-checked={mode === m}
+                  className="mode"
+                  onClick={() => setMode(m)}
+                >
+                  <b>{MODE_COPY[m].label}</b>
+                  <span>{MODE_COPY[m].goal}</span>
+                </button>
+              ))}
             </div>
+            <div className="subtle" style={{ marginTop: 6 }}>{MODE_COPY[mode].detail}</div>
           </div>
         </div>
       </section>
@@ -88,7 +91,7 @@ export function Discover() {
       ) : (
         <section className="card empty">
           <h2>You're all caught up</h2>
-          <p className="muted">Turn the discovery dial, offer different {plugin.viz.itemNounPlural}, or undo a pass.</p>
+          <p className="muted">Try another mode, offer different {plugin.viz.itemNounPlural}, or undo a pass.</p>
           <button className="btn" onClick={undo} disabled={swiped.size === 0}>↶ Undo last</button>
         </section>
       )}

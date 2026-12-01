@@ -92,15 +92,16 @@ export function TradeInsight({ proposal: p, viewerId }: { proposal: TradeProposa
         </section>
       </div>
 
-      {nearest && nearestEntry && (
-        <section className="card">
-          <div className="card-title">
-            <h3>Compared with your closest bottle, {nearestEntry.name}</h3>
-            <span className="subtle tabular">{Math.round(nearest.similarity.overall * 100)}% overall</span>
+      <section className="card">
+        <div className="card-title">
+          <div>
+            <h3>Compared with your overall taste</h3>
+            <div className="subtle">Every bottle you own, weighted by how much you love it{nearestEntry ? ` · closest single bottle: ${nearestEntry.name} (${Math.round(nearest!.similarity.overall * 100)}%)` : ""}</div>
           </div>
-          <SimilarityBars byFeature={nearest.similarity.byFeature} />
-        </section>
-      )}
+          <span className="subtle tabular">{Math.round(p.me.receivesScores.similarity.overall * 100)}% overall</span>
+        </div>
+        <SimilarityBars byFeature={p.me.receivesScores.similarity.byFeature} />
+      </section>
     </div>
   );
 }

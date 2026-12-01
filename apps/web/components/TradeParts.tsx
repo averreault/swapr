@@ -128,12 +128,17 @@ export function NoteDiff({ viewerId, entry, excludeItemId }: { viewerId: string;
   );
 }
 
+/**
+ * Score chips. The mode decides which score leads: Familiar is about
+ * similarity, Discovery about "something new you'll like", Balanced both.
+ */
 export function scoreChips(p: TradeProposal) {
   const s = p.me.receivesScores;
-  return [
-    { label: "Match", value: `${Math.round(s.recommendation * 100)}`, hint: "Blend of taste fit, serendipity and gap-fill" },
-    { label: "Similarity", value: `${Math.round((s.nearest?.similarity.overall ?? 0) * 100)}`, hint: "How close it is to the nearest bottle you own" },
-    { label: "Serendipity", value: `${Math.round(s.serendipity * 100)}`, hint: "Liked-but-unexpected: fits your taste without duplicating it" },
-    { label: "Data", value: s.certaintyGrade, hint: "How much community data backs the notes and reviews (A–F)" },
-  ];
+  const similarity = { key: "similarity", label: "Similarity", value: `${Math.round(s.similarity.overall * 100)}`, hint: "How close it is to your overall taste (all your bottles, weighted by how much you love them)" };
+  const fresh = { key: "new", label: "Something new you'll like", value: `${Math.round(s.serendipity * 100)}`, hint: "Fits your taste without duplicating what you own" };
+  const match = { key: "match", label: "Match", value: `${Math.round(s.recommendation * 100)}`, hint: "Overall score for the selected mode" };
+  const data = { key: "data", label: "Data", value: s.certaintyGrade, hint: "How much community data backs the notes and reviews (A–F)" };
+  const lead = s.mode === "familiar" ? [similarity] : s.mode === "discovery" ? [fresh] : [similarity, fresh];
+  const rest = [match, similarity, fresh, data].filter((c) => !lead.includes(c));
+  return { lead, rest };
 }

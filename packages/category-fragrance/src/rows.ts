@@ -14,8 +14,10 @@ export interface BrandRow {
   brand_name: string;
   country_origin: string;
   brand_tier: BrandTier;
-  /** 0..100 */
-  trust_score: number;
+  /** Used to build the logo URL in the app. */
+  brand_domain?: string | null;
+  /** 0..100, computed upstream from brand signals. */
+  trust_score: number | null;
 }
 
 export interface FragranceRow {
@@ -24,19 +26,24 @@ export interface FragranceRow {
   brand_id: string;
   concentration: Concentration;
   gender_target: GenderTarget;
-  /** Retail price (USD) for the reference size. See RETAIL_SIZE_ML. */
-  retail_value: number;
+  /** Approximate US MSRP for the standard full-size bottle. */
+  retail_value: number | null;
+  /**
+   * Size of that bottle. Not a DB column yet: the generator fills it from the
+   * catalog.sql note (~100 ml; MFK ~70 ml, CDG ~50 ml). PROPOSED column.
+   */
+  retail_size_ml?: number;
   /** 0..100 community vote % per season. */
-  season_winter: number;
-  season_spring: number;
-  season_summer: number;
-  season_fall: number;
+  season_winter: number | null;
+  season_spring: number | null;
+  season_summer: number | null;
+  season_fall: number | null;
   /** Comma-separated in the DB; arrays are accepted too. */
   top_notes: string | string[];
   middle_notes: string | string[];
   base_notes: string | string[];
   /** Community rating, 0..5. */
-  rating: number;
+  rating: number | null;
   rating_count: number;
   description: string | null;
 }
@@ -66,8 +73,5 @@ export interface CollectionRow {
   user_rating?: number | null;
 }
 
-/**
- * The v1 schema has a single retail_value with no size. We assume it is the
- * price of a 100 ml bottle. Recommend adding `retail_size_ml` to fragrances.
- */
+/** Fallback when a row has no retail_size_ml. */
 export const RETAIL_SIZE_ML = 100;

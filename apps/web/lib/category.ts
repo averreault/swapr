@@ -34,6 +34,25 @@ export function labelDim(dim: string): string {
   return labelFor(key!, cat);
 }
 
+/** Copy for the three recommendation modes. */
+export const MODE_COPY = {
+  familiar: {
+    label: "Familiar",
+    goal: "Close to what you rate highly",
+    detail: "Low risk · high preference match",
+  },
+  balanced: {
+    label: "Balanced",
+    goal: "Your taste, more variety",
+    detail: "Keeps preference fit · adds diversity",
+  },
+  discovery: {
+    label: "Discovery",
+    goal: "Unlike anything on your shelf",
+    detail: "New scent profiles · niche houses",
+  },
+} as const;
+
 /** Short descriptor line under an item name. */
 export function itemSubtitle(meta: Readonly<Record<string, string | number>> | undefined): string {
   if (!meta) return "";

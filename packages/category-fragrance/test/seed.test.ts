@@ -3,6 +3,7 @@ import {
   buildProfile,
   findTrades,
   projectCatalog,
+  RECOMMENDATION_MODES,
   scoreCandidate,
   similarity,
   valueItem,
@@ -10,68 +11,117 @@ import {
 import { fragrancePlugin, loadSeed } from "../src";
 
 const seed = loadSeed();
+const byName = (name: string) => {
+  const e = seed.entries.find((x) => x.name === name);
+  if (!e) throw new Error(`no fragrance named ${name}`);
+  return e;
+};
 const resolved = (userId: string) =>
   seed.itemsByUser.get(userId)!.map((item) => ({ item, entry: seed.catalog.get(item.catalogId)! }));
 
-describe("fragrance seed", () => {
+describe("fragrance catalog (data/*.csv)", () => {
+  it("loads every row from the CSVs", () => {
+    expect(seed.entries).toHaveLength(68);
+    expect(seed.rows.brands).toHaveLength(20);
+  });
+
   it("maps every note to an accord", () => {
     expect([...seed.warnings.unknownNotes.entries()]).toEqual([]);
   });
 
-  it("rates a clone as closer than an opposite", () => {
-    const g = (id: string) => seed.catalog.get(id)!;
-    const clone = similarity(fragrancePlugin, g("creed-aventus"), g("cdnim")).overall;
-    const opposite = similarity(fragrancePlugin, g("creed-aventus"), g("grand-soir")).overall;
-    expect(clone).toBeGreaterThan(0.75);
-    expect(opposite).toBeLessThan(clone - 0.3);
+  it("every demo bottle points at a real fragrance", () => {
+    for (const items of seed.itemsByUser.values())
+      for (const i of items) expect(seed.catalog.has(i.catalogId), i.catalogId).toBe(true);
   });
 
+  it("uses the smaller reference bottle for MFK and CDG", () => {
+    expect(byName("Baccarat Rouge 540").retailSize).toBe(70);
+    expect(byName("Wonderwood").retailSize).toBe(50);
+    expect(byName("Sauvage").retailSize).toBe(100);
+  });
+
+  it("rates two fresh blues closer than a fresh vs. a heavy amber", () => {
+    const close = similarity(fragrancePlugin, byName("Sauvage"), byName("Bleu de Chanel")).overall;
+    const far = similarity(fragrancePlugin, byName("Sauvage"), byName("Grand Soir")).overall;
+    expect(close).toBeGreaterThan(far + 0.2);
+  });
+});
+
+describe("profiles and scoring", () => {
   it("finds Avery's summer gap", () => {
     const p = buildProfile(fragrancePlugin, resolved("u-avery"));
     expect(p.gaps.seasons!.map((g) => g.category)).toContain("summer");
   });
 
   it("values a half-used bottle below half retail, with a range", () => {
-    const e = seed.catalog.get("dior-sauvage")!;
+    const e = byName("Sauvage");
     const v = valueItem({ size: 100, fill: 0.5 }, e, seed.comps, fragrancePlugin.valuation);
     expect(v.estimate).toBeLessThan(e.retailPrice / 2);
     expect(v.low).toBeLessThan(v.estimate);
     expect(v.high).toBeGreaterThan(v.estimate);
   });
 
-  it("produces two-sided trades for every user, never using kept bottles", () => {
-    for (const u of seed.users) {
-      const trades = findTrades({
-        plugin: fragrancePlugin,
-        catalog: seed.catalog,
-        comps: seed.comps,
-        itemsByUser: seed.itemsByUser,
-        viewerId: u.id,
-      });
-      expect(trades.length).toBeGreaterThan(3);
-      for (const t of trades) {
-        expect(t.me.gives.item.availability).not.toBe("keep");
-        expect(t.them.gives.item.availability).not.toBe("keep");
+  it("measures similarity against overall taste, not a single bottle", () => {
+    const items = resolved("u-avery"); // winter, spicy, sweet
+    const warm = scoreCandidate(fragrancePlugin, items, byName("Spicebomb Extreme"), { excludeItemIds: ["u-avery-b1"] });
+    const fresh = scoreCandidate(fragrancePlugin, items, byName("Nautica Voyage"));
+    expect(warm.similarity.overall).toBeGreaterThan(fresh.similarity.overall + 0.15);
+  });
+
+  it("scores a summer scent as gap-filling and novel for a winter-only shelf", () => {
+    const items = resolved("u-avery");
+    const summer = scoreCandidate(fragrancePlugin, items, byName("Silver Mountain Water"));
+    const winter = scoreCandidate(fragrancePlugin, items, byName("Grand Soir"));
+    expect(summer.gapFill).toBeGreaterThan(winter.gapFill);
+    expect(summer.novelty).toBeGreaterThan(winter.novelty);
+  });
+
+  it("modes rank differently: familiar picks close, discovery picks far", () => {
+    const items = resolved("u-avery");
+    const owned = new Set(items.map((r) => r.entry.id));
+    const top = (mode: (typeof RECOMMENDATION_MODES)[number]) =>
+      seed.entries
+        .filter((e) => !owned.has(e.id))
+        .map((e) => ({ e, s: scoreCandidate(fragrancePlugin, items, e, { mode }) }))
+        .sort((a, b) => b.s.recommendation - a.s.recommendation)
+        .slice(0, 5);
+    const mean = (xs: { s: { similarity: { overall: number }; explorationBoost: number } }[], f: (x: (typeof xs)[number]) => number) =>
+      xs.reduce((a, x) => a + f(x), 0) / xs.length;
+    const fam = top("familiar");
+    const disc = top("discovery");
+    expect(mean(fam, (x) => x.s.similarity.overall)).toBeGreaterThan(mean(disc, (x) => x.s.similarity.overall) + 0.15);
+    expect(mean(disc, (x) => x.s.explorationBoost)).toBeGreaterThan(mean(fam, (x) => x.s.explorationBoost));
+  });
+
+  it("falls back to community rating on cold start", () => {
+    const s = scoreCandidate(fragrancePlugin, [], byName("Dior Homme Intense"));
+    expect(s.recommendation).toBeGreaterThan(0.5);
+  });
+});
+
+describe("matching", () => {
+  it("produces two-sided trades for every user in every mode, never using kept bottles", () => {
+    for (const mode of RECOMMENDATION_MODES)
+      for (const u of seed.users) {
+        const trades = findTrades({
+          plugin: fragrancePlugin,
+          catalog: seed.catalog,
+          comps: seed.comps,
+          itemsByUser: seed.itemsByUser,
+          viewerId: u.id,
+          mode,
+        });
+        expect(trades.length, `${u.id} ${mode}`).toBeGreaterThan(3);
+        for (const t of trades) {
+          expect(t.me.gives.item.availability).not.toBe("keep");
+          expect(t.them.gives.item.availability).not.toBe("keep");
+        }
       }
-    }
   });
 
   it("projects the catalog into a bounded 2D map", () => {
     const proj = projectCatalog(fragrancePlugin, seed.entries);
     expect(proj.points).toHaveLength(seed.entries.length);
     for (const p of proj.points) expect(Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1).toBe(true);
-  });
-
-  it("falls back to community rating on cold start", () => {
-    const s = scoreCandidate(fragrancePlugin, [], seed.catalog.get("layton")!);
-    expect(s.recommendation).toBeGreaterThan(0.5);
-  });
-
-  it("scores a summer scent as gap-filling for a winter-only collection", () => {
-    const items = resolved("u-avery");
-    const summer = scoreCandidate(fragrancePlugin, items, seed.catalog.get("virgin-island-water")!);
-    const winter = scoreCandidate(fragrancePlugin, items, seed.catalog.get("grand-soir")!);
-    expect(summer.gapFill).toBeGreaterThan(winter.gapFill);
-    expect(summer.novelty).toBeGreaterThan(winter.novelty);
   });
 });

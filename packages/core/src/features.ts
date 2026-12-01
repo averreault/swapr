@@ -82,15 +82,19 @@ function cosine(a: WeightedSetValue, b: WeightedSetValue, vocab: readonly string
   return na && nb ? dot / Math.sqrt(na * nb) : 0;
 }
 
-/** Bhattacharyya coefficient: 1 when distributions are identical. */
-function bhattacharyya(
-  p: Record<string, number>,
-  q: Record<string, number>,
+/**
+ * Distribution similarity: Bhattacharyya coefficient rescaled so 0.5 -> 0.
+ * Raw BC is too forgiving for vote-style data spread over every category
+ * (a 90%-summer scent still scores ~0.8 against a winter shelf).
+ */
+export function distributionSimilarity(
+  p: Readonly<Record<string, number>>,
+  q: Readonly<Record<string, number>>,
   cats: readonly string[],
 ) {
   let s = 0;
   for (const c of cats) s += Math.sqrt((p[c] ?? 0) * (q[c] ?? 0));
-  return s;
+  return clamp01((s - 0.5) / 0.5);
 }
 
 function jaccard(a: readonly string[], b: readonly string[]) {
@@ -107,7 +111,7 @@ export function featureSimilarity(spec: FeatureSpec, a: CatalogEntry, b: Catalog
     case "weighted-set":
       return cosine(readWeighted(a, spec.key), readWeighted(b, spec.key), spec.vocabulary);
     case "distribution":
-      return bhattacharyya(readDistribution(a, spec), readDistribution(b, spec), spec.categories);
+      return distributionSimilarity(readDistribution(a, spec), readDistribution(b, spec), spec.categories);
     case "scalar": {
       const x = readScalar(a, spec.key);
       const y = readScalar(b, spec.key);

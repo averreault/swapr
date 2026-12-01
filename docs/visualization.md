@@ -6,7 +6,7 @@ computes.
 
 | Question | View | Driven by |
 |---|---|---|
-| "Is this my kind of thing?" | **Trade card** scores | affinity, similarity, serendipity, certainty |
+| "Is this my kind of thing?" | **Trade card** headline score, chosen by mode | Similarity to overall taste (Familiar), "Something new you'll like" (Discovery), both (Balanced) |
 | "Where does it sit relative to everything I own?" | **Scent map** | PCA of feature vectors |
 | "Does it fill a hole or duplicate what I have?" | **Accord radar** (now / incoming / after) | profile and `profileAfterTrade` |
 | "When would I actually wear it?" | **Season wheel** | distribution features, gaps |
@@ -57,11 +57,15 @@ computes.
 6. **Confidence shading.** Fade map dots and radar fills by data grade, so
    sparse niche entries look less certain than they are crisp.
 
-## Questions for the team
+## Decided
 
-- Should Similarity on the card mean *to your closest bottle* (current) or
-  *to your overall taste*? The first is more concrete; the second is steadier.
-- Is "Serendipity" a user-facing word, or should the card say "Something new
-  you'll like"?
+- Similarity means closeness to your **overall taste**, not to one bottle.
+- Serendipity is shown as **"Something new you'll like"**.
+- Three modes (Familiar / Balanced / Discovery) let users choose between
+  something old and something new. The mode picks the card's headline score.
+
+## Open questions
+
 - How much of the valuation math do traders want to see? The scale shows the
   ranges; comps could open on tap.
+- Deferred to the next round: which unbuilt idea to build first.

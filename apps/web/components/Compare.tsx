@@ -18,8 +18,9 @@ const sorted = [...entries].sort((a, b) => a.name.localeCompare(b.name));
  * Pick from the dropdowns or click dots on the map (fills A, then B).
  */
 export function Compare() {
-  const [a, setA] = useState("creed-aventus");
-  const [b, setB] = useState("cdnim");
+  // Default pair: a known designer scent and its budget clone.
+  const [a, setA] = useState(() => entries.find((e) => e.name === "Sauvage Elixir")?.id ?? entries[0]!.id);
+  const [b, setB] = useState(() => entries.find((e) => e.name === "Asad")?.id ?? entries[1]!.id);
   const [next, setNext] = useState<"a" | "b">("a");
   const A = catalog.get(a)!;
   const B = catalog.get(b)!;

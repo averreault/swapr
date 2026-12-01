@@ -11,6 +11,7 @@ import {
   valueItem,
   type CatalogEntry,
   type OwnedItem,
+  type RecommendationMode,
   type ResolvedItem,
 } from "@qzips/core";
 import { loadData, plugin } from "./category";
@@ -47,7 +48,7 @@ export function valuationOf(item: OwnedItem) {
   return valueItem(item, entry, comps, plugin.valuation);
 }
 
-export function feedFor(userId: string, opts: { explore: number; offerIds: string[] }) {
+export function feedFor(userId: string, opts: { mode: RecommendationMode; offerIds: string[] }) {
   return findTrades({
     plugin,
     catalog,
@@ -55,18 +56,18 @@ export function feedFor(userId: string, opts: { explore: number; offerIds: strin
     itemsByUser: data.itemsByUser,
     viewerId: userId,
     offerItemIds: opts.offerIds,
-    explore: opts.explore,
+    mode: opts.mode,
     limit: 25,
   });
 }
 
 /** Catalog-wide recommendations (not limited to what's tradeable right now). */
-export function discoverFor(userId: string, explore: number, limit = 6) {
+export function discoverFor(userId: string, mode: RecommendationMode, limit = 6) {
   const items = resolvedItemsOf(userId);
   const owned = new Set(items.map((r) => r.entry.id));
   return entries
     .filter((e) => !owned.has(e.id))
-    .map((e) => ({ entry: e, scores: scoreCandidate(plugin, items, e, { explore }) }))
+    .map((e) => ({ entry: e, scores: scoreCandidate(plugin, items, e, { mode }) }))
     .sort((a, b) => b.scores.recommendation - a.scores.recommendation)
     .slice(0, limit);
 }

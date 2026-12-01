@@ -2,6 +2,7 @@
 
 import {
   InMemorySwipeRepository,
+  type RecommendationMode,
   isMutualMatch,
   newTrade,
   transition,
@@ -19,8 +20,8 @@ export interface MatchRecord {
 interface Store {
   viewerId: string;
   setViewerId(id: string): void;
-  explore: number;
-  setExplore(v: number): void;
+  mode: RecommendationMode;
+  setMode(m: RecommendationMode): void;
   offerIds: string[];
   toggleOffer(id: string): void;
   clearOffer(): void;
@@ -42,7 +43,7 @@ const COUNTERPART_YES_THRESHOLD = 0.4;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [viewerId, setViewerIdRaw] = useState("u-avery");
-  const [explore, setExplore] = useState(0.35);
+  const [mode, setMode] = useState<RecommendationMode>("balanced");
   const [offerIds, setOfferIds] = useState<string[]>([]);
   const [swipedByUser, setSwipedByUser] = useState<Record<string, string[]>>({});
   const [matches, setMatches] = useState<MatchRecord[]>([]);
@@ -101,8 +102,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value: Store = {
     viewerId,
     setViewerId,
-    explore,
-    setExplore,
+    mode,
+    setMode,
     offerIds,
     toggleOffer: (id) => setOfferIds((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id])),
     clearOffer: () => setOfferIds([]),

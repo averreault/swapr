@@ -15,10 +15,11 @@ const wheelSpec = plugin.features.find((f) => f.key === plugin.viz.wheelFeatures
 const STATUS_LABEL = { "want-to-trade": "Want to trade", "open-to-trade": "Open to trade", keep: "Keeping" } as const;
 
 export function Collection() {
-  const { viewerId, explore } = useStore();
+  const { viewerId } = useStore();
   const items = useMemo(() => resolvedItemsOf(viewerId), [viewerId]);
   const profile = useMemo(() => profileOf(viewerId), [viewerId]);
-  const recs = useMemo(() => discoverFor(viewerId, Math.max(explore, 0.6), 5), [viewerId, explore]);
+  // "Round out your shelf" is the Balanced goal: keep fit, add diversity.
+  const recs = useMemo(() => discoverFor(viewerId, "balanced", 5), [viewerId]);
   const vals = items.map((r) => valuationOf(r.item));
   const total = vals.reduce((a, v) => ({ est: a.est + v.estimate, lo: a.lo + v.low, hi: a.hi + v.high }), { est: 0, lo: 0, hi: 0 });
   const gaps = [
@@ -75,7 +76,7 @@ export function Collection() {
                     <td><b>{entry.name}</b><div className="subtle">{entry.brand}</div></td>
                     <td className="subtle">
                       {scores.gapFill > 0.25 ? "Fills a gap" : scores.novelty > 0.5 ? "New direction" : "Close to your taste"}
-                      <div>Serendipity {Math.round(scores.serendipity * 100)} · Data {scores.certaintyGrade}</div>
+                      <div>Similarity {Math.round(scores.similarity.overall * 100)} · Something new you'll like {Math.round(scores.serendipity * 100)} · Data {scores.certaintyGrade}</div>
                     </td>
                     <td className="subtle" style={{ textAlign: "right" }}>
                       {from.length ? <span className="pill open">{from.length} up for trade</span> : <span className="pill">Not listed</span>}

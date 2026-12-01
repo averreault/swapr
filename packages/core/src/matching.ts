@@ -1,5 +1,5 @@
 import { clamp01 } from "./features";
-import { scoreCandidate, type CandidateScores, type ResolvedItem } from "./profile";
+import { scoreCandidate, type CandidateScores, type RecommendationMode, type ResolvedItem } from "./profile";
 import type { CatalogEntry, CategoryPlugin, OwnedItem, PriceComp } from "./types";
 import { valueItem, type Valuation } from "./valuation";
 
@@ -38,7 +38,7 @@ export interface MatchInput {
   viewerId: string;
   /** Restrict to trades of these viewer items (the "select items to trade" flow). */
   offerItemIds?: readonly string[];
-  explore?: number;
+  mode?: RecommendationMode;
   limit?: number;
 }
 
@@ -104,12 +104,12 @@ export function findTrades(input: MatchInput): TradeProposal[] {
       for (const theirs of theirTradeable) {
         if (myCatalogIds.has(theirs.entry.id)) continue; // I already own it
         const forMe = scoreCandidate(plugin, myItems, theirs.entry, {
-          explore: input.explore,
+          mode: input.mode,
           excludeItemIds: [mine.item.id],
         });
         // Score for them as if they've already given their item away.
         const forThemAdj = scoreCandidate(plugin, theirItems, mine.entry, {
-          explore: input.explore,
+          mode: input.mode,
           excludeItemIds: [theirs.item.id],
         });
 

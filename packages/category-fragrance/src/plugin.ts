@@ -2,6 +2,14 @@ import type { CategoryPlugin } from "@qzips/core";
 import { ACCORDS, ACCORD_LABELS } from "./accords";
 
 export const SEASONS = ["spring", "summer", "fall", "winter"] as const;
+const TIER_EXPLORATION: Record<string, number> = {
+  niche: 1,
+  indie: 0.8,
+  designer: 0.2,
+  celebrity: 0.1,
+  clone: 0.1,
+};
+
 export const CONCENTRATION_LEVEL = { EDT: 1, EDP: 2, Parfum: 3, Extrait: 4 } as const;
 
 export const fragrancePlugin: CategoryPlugin = {
@@ -31,6 +39,8 @@ export const fragrancePlugin: CategoryPlugin = {
     itemNoun: "bottle",
     itemNounPlural: "bottles",
   },
+  // Discovery mode: "explore niche houses". Tier comes from the brands table.
+  explorationBoost: (entry) => TIER_EXPLORATION[String(entry.meta?.tier)] ?? 0.2,
   describeGap: (featureKey, category) => {
     if (featureKey === "seasons") return `Nothing great for ${category}`;
     if (featureKey === "accords") return `No ${ACCORD_LABELS[category as keyof typeof ACCORD_LABELS] ?? category} scents`;

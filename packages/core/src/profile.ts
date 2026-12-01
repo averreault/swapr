@@ -1,7 +1,10 @@
 import {
   clamp01,
+  distributionSimilarity,
   normalizeDistribution,
   readDistribution,
+  readScalar,
+  readTags,
   readWeighted,
   similarity,
   type SimilarityBreakdown,
@@ -108,27 +111,44 @@ export function profileAfterTrade(
 
 export type Grade = "A" | "B" | "C" | "D" | "F";
 
+/**
+ * Familiar: close to what you rate highly. Low risk, high preference match.
+ * Balanced: keeps preference fit while increasing collection diversity.
+ * Discovery: low similarity to your collection; new profiles, niche houses.
+ */
+export type RecommendationMode = "familiar" | "balanced" | "discovery";
+export const RECOMMENDATION_MODES: readonly RecommendationMode[] = ["familiar", "balanced", "discovery"];
+
 export interface CandidateScores {
-  /** How well it fits what the user loves (0..1). */
+  mode: RecommendationMode;
+  /**
+   * Closeness to the user's overall taste (rating-weighted profile of the
+   * whole shelf), with a per-feature breakdown. This is the "Similarity"
+   * users see.
+   */
+  similarity: SimilarityBreakdown;
+  /** How well it fits what the user loves (0..1), via loved neighbors. */
   affinity: number;
-  /** Closest match already owned, with its similarity breakdown. */
+  /** Closest single item already owned (for "closest on your shelf"). */
   nearest: { itemId: string; catalogId: string; similarity: SimilarityBreakdown } | null;
-  /** 1 - similarity to the closest few owned items (0..1). */
+  /** How different it is from the shelf (0..1). */
   novelty: number;
   /** How much of it lands in under-covered categories (0..1). */
   gapFill: number;
-  /** Liked-but-unexpected (0..1). Internal score from the plan. */
+  /** Liked-but-unexpected (0..1). Shown as "Something new you'll like". */
   serendipity: number;
+  /** Category-specific exploration signal, e.g. niche house (0..1). */
+  explorationBoost: number;
   /** Data confidence in the catalog entry. */
   certainty: number;
   certaintyGrade: Grade;
-  /** Final blended recommendation score (0..1). */
+  /** Final score for the selected mode (0..1). */
   recommendation: number;
 }
 
 export interface ScoringOptions {
-  /** 0 = familiar (more of what I love) .. 1 = adventurous. Default 0.35. */
-  explore?: number;
+  /** Default "balanced". */
+  mode?: RecommendationMode;
   /** Items to ignore (e.g. the one being traded away). */
   excludeItemIds?: readonly string[];
 }
@@ -143,26 +163,102 @@ export function certaintyFor(entry: CatalogEntry): { score: number; grade: Grade
   return { score, grade };
 }
 
+/** How much an item shapes "taste": loved items dominate, disliked ones don't count. */
+const TASTE_WEIGHT: Record<number, number> = { 1: 0, 2: 0.25, 3: 1, 4: 2, 5: 3 };
+
+/**
+ * Similarity of a candidate to the user's overall taste: a rating-weighted
+ * profile of the whole shelf, compared feature by feature.
+ *  - weighted sets: cosine to the weighted centroid
+ *  - distributions: Bhattacharyya to the weighted mean distribution
+ *  - scalars: distance to the weighted mean
+ *  - tags: share of the candidate's tags found in bottles rated 4+
+ */
+export function tasteSimilarity(
+  plugin: CategoryPlugin,
+  items: readonly ResolvedItem[],
+  candidate: CatalogEntry,
+): SimilarityBreakdown {
+  let weights = items.map((r) => TASTE_WEIGHT[ratingOf(r.item)] ?? 1);
+  if (weights.every((w) => w === 0)) weights = items.map(() => 1);
+  const W = weights.reduce((a, b) => a + b, 0) || 1;
+  const byFeature: Record<string, number> = {};
+  let num = 0;
+  let den = 0;
+
+  for (const spec of plugin.features) {
+    let s = 0;
+    if (spec.kind === "weighted-set" || spec.kind === "distribution") {
+      const keys = spec.kind === "weighted-set" ? spec.vocabulary : spec.categories;
+      const read = (e: CatalogEntry) =>
+        spec.kind === "distribution" ? readDistribution(e, spec) : readWeighted(e, spec.key);
+      const centroid: Record<string, number> = {};
+      items.forEach((r, i) => {
+        const v = read(r.entry);
+        for (const k of keys) centroid[k] = (centroid[k] ?? 0) + ((v[k] ?? 0) * weights[i]!) / W;
+      });
+      const c = read(candidate);
+      if (spec.kind === "distribution") {
+        s = distributionSimilarity(c, centroid, keys);
+      } else {
+        let dot = 0, na = 0, nb = 0;
+        for (const k of keys) {
+          dot += (c[k] ?? 0) * (centroid[k] ?? 0);
+          na += (c[k] ?? 0) ** 2;
+          nb += (centroid[k] ?? 0) ** 2;
+        }
+        s = na && nb ? dot / Math.sqrt(na * nb) : 0;
+      }
+    } else if (spec.kind === "scalar") {
+      let mean = 0, wsum = 0;
+      items.forEach((r, i) => {
+        const x = readScalar(r.entry, spec.key);
+        if (x !== undefined) { mean += x * weights[i]!; wsum += weights[i]!; }
+      });
+      const x = readScalar(candidate, spec.key);
+      s = x === undefined || !wsum ? 0.5 : 1 - Math.abs(x - mean / wsum) / (spec.max - spec.min || 1);
+    } else {
+      const loved = items.filter((r) => ratingOf(r.item) >= 4);
+      const pool = loved.length ? loved : items;
+      const known = new Set(pool.flatMap((r) => readTags(r.entry, spec.key)));
+      const tags = [...new Set(readTags(candidate, spec.key))];
+      s = tags.length ? tags.filter((t) => known.has(t)).length / tags.length : 0;
+    }
+    byFeature[spec.key] = clamp01(s);
+    num += clamp01(s) * spec.weight;
+    den += spec.weight;
+  }
+  return { overall: den ? num / den : 0, byFeature };
+}
+
+/** Taste similarity between real products sits in ~0.3..0.9; stretch to 0..1. */
+const stretchTaste = (x: number) => clamp01((x - 0.25) / 0.6);
+
 export function scoreCandidate(
   plugin: CategoryPlugin,
   collection: readonly ResolvedItem[],
   candidate: CatalogEntry,
   opts: ScoringOptions = {},
 ): CandidateScores {
-  const explore = opts.explore ?? 0.35;
+  const mode = opts.mode ?? "balanced";
   const excluded = new Set(opts.excludeItemIds ?? []);
   const owned = collection.filter((r) => !excluded.has(r.item.id));
   const { score: certainty, grade: certaintyGrade } = certaintyFor(candidate);
+  const explorationBoost = clamp01(plugin.explorationBoost?.(candidate) ?? 0);
+  const quality = candidate.communityRating ?? 0.6;
 
   if (!owned.length) {
     // Cold start: lean on community rating and data confidence.
-    const base = candidate.communityRating ?? 0.6;
+    const base = mode === "discovery" ? 0.6 * quality + 0.4 * explorationBoost : quality;
     return {
-      affinity: base,
+      mode,
+      similarity: { overall: 0, byFeature: {} },
+      affinity: quality,
       nearest: null,
       novelty: 1,
       gapFill: 1,
-      serendipity: base,
+      serendipity: quality,
+      explorationBoost,
       certainty,
       certaintyGrade,
       recommendation: clamp01(base * 0.8 + certainty * 0.2),
@@ -174,56 +270,65 @@ export function scoreCandidate(
     .sort((a, b) => b.s.overall - a.s.overall);
 
   // Affinity: similarity to loved items, penalized by similarity to disliked.
-  let pos = 0;
-  let posW = 0;
-  let neg = 0;
-  let negW = 0;
+  let pos = 0, posW = 0, neg = 0, negW = 0;
   for (const { r, s } of sims) {
     const centered = ratingOf(r.item) - 3;
-    if (centered > 0) {
-      pos += s.overall * centered;
-      posW += centered;
-    } else if (centered < 0) {
-      neg += s.overall * -centered;
-      negW += -centered;
-    }
+    if (centered > 0) { pos += s.overall * centered; posW += centered; }
+    else if (centered < 0) { neg += s.overall * -centered; negW += -centered; }
   }
   const likedSim = posW ? pos / posW : sims.reduce((a, x) => a + x.s.overall, 0) / sims.length;
   const dislikedSim = negW ? neg / negW : 0;
-  // Use the best liked match too, so one strong neighbor counts.
   const bestLiked = sims.find((x) => ratingOf(x.r.item) >= 4)?.s.overall ?? likedSim;
   const rawAffinity = 0.5 * likedSim + 0.5 * bestLiked - 0.6 * dislikedSim;
-  // Similarities between real products sit in ~0.2..0.8; stretch to 0..1.
   const affinity = clamp01((rawAffinity - 0.15) / 0.55);
 
+  const taste = tasteSimilarity(plugin, owned, candidate);
+  const tasteFit = stretchTaste(taste.overall);
+
+  // Novelty: far from both the closest bottles and the overall taste.
   const topK = sims.slice(0, Math.min(2, sims.length));
-  const novelty = clamp01(1 - topK.reduce((a, x) => a + x.s.overall, 0) / topK.length);
+  const nearSim = topK.reduce((a, x) => a + x.s.overall, 0) / topK.length;
+  const novelty = clamp01(1 - (0.5 * nearSim + 0.5 * taste.overall));
 
   const gapFill = computeGapFill(plugin, buildProfile(plugin, owned), candidate);
 
   // Serendipity = relevant AND unexpected. The geometric mean rewards
   // balance: a perfect clone (novelty 0) or a total stranger (affinity 0)
   // both score 0. Filling a gap adds a bonus.
-  const quality = candidate.communityRating ?? 0.6;
   const serendipity = clamp01(
     Math.sqrt(Math.max(0, affinity) * novelty) * 1.25 * (0.75 + 0.25 * quality) + 0.2 * gapFill,
   );
 
-  const familiar = affinity;
-  const adventurous = 0.65 * serendipity + 0.35 * gapFill;
-  const blended = (1 - explore) * familiar + explore * adventurous;
-  const recommendation = clamp01(blended * (0.85 + 0.15 * certainty));
+  const fit = 0.5 * affinity + 0.5 * tasteFit;
+  let recommendation: number;
+  switch (mode) {
+    case "familiar":
+      // Low risk: close to loved bottles, well reviewed, well documented.
+      recommendation = (0.85 * fit + 0.15 * quality) * (0.7 + 0.3 * certainty);
+      break;
+    case "balanced":
+      // Keep preference fit, but reward diversity.
+      recommendation = (0.5 * fit + 0.3 * gapFill + 0.2 * serendipity) * (0.85 + 0.15 * certainty);
+      break;
+    case "discovery":
+      // Far from the shelf, still likable, niche houses get a nudge.
+      recommendation = 0.4 * novelty + 0.3 * serendipity + 0.15 * explorationBoost + 0.15 * quality;
+      break;
+  }
 
   const nearest = sims[0]!;
   return {
+    mode,
+    similarity: taste,
     affinity,
     nearest: { itemId: nearest.r.item.id, catalogId: nearest.r.entry.id, similarity: nearest.s },
     novelty,
     gapFill,
     serendipity,
+    explorationBoost,
     certainty,
     certaintyGrade,
-    recommendation,
+    recommendation: clamp01(recommendation),
   };
 }
 

@@ -42,16 +42,28 @@ colorways. Valuation uses size elasticity 0, because a size 10 isn't
 
 - **Affinity.** Similarity to bottles you rated 4–5, minus similarity to ones
   you rated 1–2.
-- **Similarity.** The overall match to your closest owned bottle, broken down
-  by feature.
-- **Novelty.** 1 minus the mean similarity to your 2 closest bottles.
+- **Similarity (shown to users).** Closeness to your *overall taste*: a
+  profile of every bottle you own, weighted by rating (5★ = 3, 4★ = 2,
+  3★ = 1, 2★ = 0.25, 1★ = 0), compared feature by feature
+  (`tasteSimilarity`). The closest single bottle is still computed for the
+  "closest bottle on your shelf" line.
+- **Novelty.** How far it is from both your 2 closest bottles and your
+  overall taste.
 - **Gap-fill.** The share of the candidate that lands in categories your
   shelf is short on.
-- **Serendipity.** √(affinity × novelty), scaled, plus a gap bonus. Both a
-  clone (novelty 0) and a total stranger (affinity 0) score 0.
+- **Serendipity**, shown as "Something new you'll like". √(affinity ×
+  novelty), scaled, plus a gap bonus. Both a clone (novelty 0) and a total
+  stranger (affinity 0) score 0.
 - **Certainty (A–F).** Log of the review count combined with brand trust.
-- **Recommendation.** `(1−explore)·affinity + explore·(serendipity, gap)`.
-  The discovery dial sets `explore`.
+- **Recommendation**, set by mode. Here `fit` = ½·affinity + ½·taste
+  similarity.
+  - **Familiar:** `0.85·fit + 0.15·rating`, damped by data certainty (low
+    risk).
+  - **Balanced:** `0.5·fit + 0.3·gap-fill + 0.2·serendipity`.
+  - **Discovery:** `0.4·novelty + 0.3·serendipity + 0.15·exploration +
+    0.15·rating`. Exploration comes from the plugin's `explorationBoost`;
+    for fragrance that's niche 1, indie 0.8, designer 0.2, clone and
+    celebrity 0.1.
 - **Mutual score.** The harmonic mean of both sides' recommendations, damped
   by value fairness and willingness (want vs. open). A re-rank keeps the feed
   from reusing the same outgoing bottle.

@@ -1,18 +1,20 @@
 -- QZips v1 schema (Postgres), as designed by the team.
+-- brands/fragrances match data/catalog.sql (which also loads the sample rows).
 -- Lines marked "PROPOSED" are suggestions from building the demo; see docs/data-model.md.
 
 CREATE TABLE brands (
-  brand_id        TEXT PRIMARY KEY,
+  brand_id        INTEGER PRIMARY KEY,
   brand_name      TEXT NOT NULL,
   country_origin  TEXT,
   brand_tier      TEXT NOT NULL CHECK (brand_tier IN ('designer','niche','indie','celebrity','clone')),
-  trust_score     SMALLINT CHECK (trust_score BETWEEN 0 AND 100)
+  brand_domain    TEXT,
+  trust_score     NUMERIC CHECK (trust_score BETWEEN 0 AND 100)
 );
 
 CREATE TABLE fragrances (
-  fragrance_id    TEXT PRIMARY KEY,
+  fragrance_id    INTEGER PRIMARY KEY,
   fragrance_name  TEXT NOT NULL,
-  brand_id        TEXT NOT NULL REFERENCES brands(brand_id),
+  brand_id        INTEGER NOT NULL REFERENCES brands(brand_id),
   concentration   TEXT NOT NULL CHECK (concentration IN ('EDT','EDP','Parfum','Extrait')),
   gender_target   TEXT NOT NULL CHECK (gender_target IN ('men','women','unisex')),
   retail_value    NUMERIC(10,2) NOT NULL,
@@ -40,7 +42,7 @@ CREATE TABLE users (
 CREATE TABLE collection (
   bottle_id       TEXT PRIMARY KEY,
   user_id         TEXT NOT NULL REFERENCES users(user_id),
-  fragrance_id    TEXT NOT NULL REFERENCES fragrances(fragrance_id),
+  fragrance_id    INTEGER NOT NULL REFERENCES fragrances(fragrance_id),
   bottle_size     SMALLINT NOT NULL,                       -- ml
   fill_level      SMALLINT NOT NULL CHECK (fill_level BETWEEN 0 AND 100),
   user_valuation  NUMERIC(10,2),
@@ -53,7 +55,7 @@ CREATE INDEX collection_tradeable_idx ON collection(trade_status) WHERE trade_st
 -- PROPOSED: resale history for valuation (module 2). The demo synthesizes these.
 CREATE TABLE price_comps (
   comp_id        BIGSERIAL PRIMARY KEY,
-  fragrance_id   TEXT NOT NULL REFERENCES fragrances(fragrance_id),
+  fragrance_id   INTEGER NOT NULL REFERENCES fragrances(fragrance_id),
   price_per_ml   NUMERIC(10,2) NOT NULL,
   fill_level     SMALLINT,
   observed_at    TIMESTAMPTZ NOT NULL,

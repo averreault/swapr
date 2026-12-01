@@ -199,6 +199,11 @@ export interface CategoryPlugin {
   valuation: ValuationParams;
   commission: CommissionParams;
   viz: VizHints;
+  /**
+   * Optional: 0..1, how strongly Discovery mode should favor an entry for
+   * reasons outside its features, e.g. niche and indie houses.
+   */
+  explorationBoost?: (entry: CatalogEntry) => number;
   /** Optional: phrase a coverage gap in category language. */
   describeGap?: (featureKey: string, category: string) => string;
 }

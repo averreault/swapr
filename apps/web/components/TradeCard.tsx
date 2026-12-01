@@ -69,18 +69,33 @@ export function TradeCard({ proposal: p, viewerId, onDecide }: Props) {
           </div>
         </div>
 
-        <div className="scores">
-          {scoreChips(p).map((c) => (
-            <div className="score" key={c.label} title={c.hint}>
-              <b className="tabular">{c.value}</b>
-              <span>{c.label}</span>
-            </div>
-          ))}
-        </div>
+        {(() => {
+          const { lead, rest } = scoreChips(p);
+          return (
+            <>
+              <div className="lead-scores" style={{ gridTemplateColumns: `repeat(${lead.length}, 1fr)` }}>
+                {lead.map((c) => (
+                  <div className="lead-score" key={c.key} title={c.hint}>
+                    <b className="tabular">{c.value}<small>%</small></b>
+                    <span>{c.label}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="scores" style={{ gridTemplateColumns: `repeat(${rest.length}, 1fr)` }}>
+                {rest.map((c) => (
+                  <div className="score" key={c.key} title={c.hint}>
+                    <b className="tabular">{c.value}</b>
+                    <span>{c.label}</span>
+                  </div>
+                ))}
+              </div>
+            </>
+          );
+        })()}
 
         {nearestEntry && (
           <div className="subtle" style={{ marginTop: -6 }}>
-            Closest on your shelf: <b style={{ color: "var(--ink)" }}>{nearestEntry.name}</b> ({Math.round(p.me.receivesScores.nearest!.similarity.overall * 100)}% similar)
+            Closest single bottle on your shelf: <b style={{ color: "var(--ink)" }}>{nearestEntry.name}</b>
             {p.me.receivesScores.gapFill > 0.25 && <> · fills a gap in your collection</>}
           </div>
         )}
