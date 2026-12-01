@@ -48,7 +48,10 @@ export function SeasonWheel({
   const { ref, hover, setHover, toView, toPct } = useSvgPointer(S, S);
   const n = categories.length;
   const step = (2 * Math.PI) / n;
-  const start = (i: number) => -Math.PI / 2 + i * step;
+  // With 4 categories the wedges sit on the diagonals (labels above/below);
+  // otherwise turn half a step so no label lands beside the wheel on the horizontal.
+  const offset = n % 4 === 0 ? 0 : step / 2;
+  const start = (i: number) => -Math.PI / 2 - offset + i * step;
   const peak = Math.max(1e-6, ...categories.map((c) => Math.max(fill[c] ?? 0, outline?.[c] ?? 0)));
   const rad = (v: number) => R0 + Math.sqrt(v / peak) * (R - R0);
 
@@ -65,8 +68,8 @@ export function SeasonWheel({
     const dy = hover.y - C;
     const d = Math.hypot(dx, dy);
     if (d < R0 - 4 || d > R + 56) return null;
-    let a = Math.atan2(dy, dx) + Math.PI / 2;
-    if (a < 0) a += 2 * Math.PI;
+    let a = Math.atan2(dy, dx) + Math.PI / 2 + offset;
+    while (a < 0) a += 2 * Math.PI;
     return Math.floor(a / step) % n;
   })();
 
@@ -131,7 +134,7 @@ export function SeasonWheel({
 
       {outline && (
         <div className="legend" style={{ justifyContent: "center" }}>
-          <span><i className="dot" style={{ background: "linear-gradient(90deg,#4caf50,#f2b705,#ef7d22,#5db7e8)", borderRadius: 3 }} />{fillLabel}</span>
+          <span><i className="dot" style={{ background: `linear-gradient(90deg,${categories.map((c) => colorFor(c)).join(",")})`, borderRadius: 3 }} />{fillLabel}</span>
           <span><i className="dot" style={{ border: "2px solid var(--ink)", background: "transparent", borderRadius: 3 }} />{outlineLabel}</span>
         </div>
       )}

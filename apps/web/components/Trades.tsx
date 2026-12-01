@@ -4,7 +4,7 @@ import { RECOMMENDATION_MODES, type SuccessFunnel, type TradeEvent, type TradePr
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { MODE_COPY, plugin } from "@/lib/category";
+import { amountText, MODE_COPY, plugin, words } from "@/lib/category";
 import { resolvedItemsOf, userName } from "@/lib/engine";
 import { useStore, type MatchRecord } from "@/lib/store";
 import { TradePair } from "./TradePair";
@@ -336,7 +336,7 @@ function TradeRow({ m }: { m: MatchRecord }) {
           <button className="btn btn-primary" onClick={backToMatching}>Back to matching →</button>
         </div>
       )}
-      {trade.state === "disputed" && <p className="muted">A bottle didn't match its listing (fill or authenticity). Nothing ships until this is resolved.</p>}
+      {trade.state === "disputed" && <p className="muted">A bottle didn't match its listing ({words.condition} or authenticity). Nothing ships until this is resolved.</p>}
 
       {simActions.length > 0 && (
         <div style={{ marginTop: 12 }}>
@@ -367,7 +367,7 @@ function MyBottlePicker({ current, otherName, onPick }: { current: string; other
       <select className="input" value={current} onChange={(e) => onPick(e.target.value)} aria-label="Your bottle in this trade">
         {mine.map((r) => (
           <option key={r.item.id} value={r.item.id}>
-            {r.entry.name} · {Math.round(r.item.fill * 100)}% of {r.item.size} {plugin.valuation.unit}
+            {r.entry.name} · {amountText(r.item)}
           </option>
         ))}
       </select>

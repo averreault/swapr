@@ -1,17 +1,10 @@
 "use client";
 
 import { readTags, readWeighted, type CatalogEntry } from "@qzips/core";
-import { featureDescription, labelFor, plugin } from "@/lib/category";
+import { featureDescription, labelFor, plugin, ui } from "@/lib/category";
 import { CHART_INFO, SCORE_INFO } from "@/lib/info";
 import { InfoTip } from "./InfoTip";
 import { resolvedItemsOf } from "@/lib/engine";
-
-/** Decorative per-accord tints for the card header. Identity is carried by text, never by these. */
-export const TINT: Record<string, string> = {
-  citrus: "#f2c94c", aquatic: "#56b4d3", green: "#7fb069", aromatic: "#8e9bd8",
-  woody: "#9a7356", smoky: "#5f5656", amber: "#d08a2e", spicy: "#c45a33",
-  gourmand: "#a8714a", fruity: "#e46a8a", floral: "#eaa6c4", musky: "#c7b9da",
-};
 
 export function topTags(entry: CatalogEntry, n = 3) {
   const key = plugin.viz.radarFeature;
@@ -19,9 +12,10 @@ export function topTags(entry: CatalogEntry, n = 3) {
   return Object.entries(v).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k]) => k);
 }
 
+/** Decorative header gradient from the top radar categories. Identity is carried by text, never by color. */
 export function Swatch({ entry, children }: { entry: CatalogEntry; children?: React.ReactNode }) {
   const tags = topTags(entry);
-  const stops = tags.map((t, i) => `${TINT[t] ?? "#999"} ${Math.round((i / Math.max(1, tags.length - 1)) * 100)}%`);
+  const stops = tags.map((t, i) => `${ui.tint(t)} ${Math.round((i / Math.max(1, tags.length - 1)) * 100)}%`);
   return (
     <div className="swatch" style={{ background: `linear-gradient(120deg, ${stops.join(", ")})` }}>
       {children}

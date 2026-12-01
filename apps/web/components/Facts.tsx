@@ -9,18 +9,18 @@ import { buildProfile, readDistribution, readTagGroups, readTags, readWeighted, 
 import {
   axisExtras,
   labelFor,
-  mainSeason,
+  mainWheelCategory,
   plugin,
-  retailFacts,
-  SeasonIcon,
-  seasonExtras,
-  seasonStyle,
   trustGrade,
+  ui,
+  wheel,
+  wheelExtras,
+  WheelIcon,
   wheelSpec,
+  wheelStyle,
 } from "@/lib/category";
 import { SCORE_INFO } from "@/lib/info";
 import { resolvedItemsOf } from "@/lib/engine";
-import { noteColor } from "./fragrance/noteColors";
 import { InfoTip } from "./InfoTip";
 import { AccordRadar } from "./viz/AccordRadar";
 import { SeasonWheel } from "./viz/SeasonWheel";
@@ -36,11 +36,11 @@ export function dominantAccords(values: Readonly<Record<string, number>>, n = 3)
     .map(([k]) => k);
 }
 
-const GROUP_LABEL: Record<string, string> = { top: "Top", middle: "Heart", base: "Base" };
+const GROUP_LABEL = ui.groupLabels;
 
 /** One note as a chip with its color. */
 export function NoteChip({ note }: { note: string }) {
-  const c = noteColor(note);
+  const c = ui.noteColor(note);
   return (
     <span className="note note-colored" style={{ ["--note" as string]: c }}>
       <i aria-hidden />
@@ -75,7 +75,7 @@ export function NotePyramid({
     <div className={`pyramid${compact ? " compact" : ""}`}>
       {owned && newCount > 0 && (
         <div className="subtle" style={{ fontSize: 12, marginBottom: 4 }}>
-          {newCount} {newCount === 1 ? "note" : "notes"} new to {forUser ? "your shelf" : ""}
+          {newCount} {newCount === 1 ? "note" : "notes"} new to {forUser ? `your ${ui.words.shelf}` : ""}
         </div>
       )}
       {Object.entries(groups).map(([g, notes]) => (
@@ -90,16 +90,16 @@ export function NotePyramid({
   );
 }
 
-/** "Best in summer" badge with the season's icon and color. */
-export function MainSeasonBadge({ dist, prefix = "Best in" }: { dist: Readonly<Record<string, number>>; prefix?: string }) {
-  const s = mainSeason(dist);
+/** "Best in summer" / "Best with red meat" badge with the category's icon and color. */
+export function MainSeasonBadge({ dist, prefix = wheel.badgePrefix }: { dist: Readonly<Record<string, number>>; prefix?: string }) {
+  const s = mainWheelCategory(dist);
   if (!s) {
-    return <span className="season-badge all">All-season</span>;
+    return <span className="season-badge all">{wheel.allLabel}</span>;
   }
-  const st = seasonStyle(s)!;
+  const st = wheelStyle(s)!;
   return (
     <span className="season-badge" style={{ background: st.wash, boxShadow: `inset 0 0 0 1.5px ${st.color}` }}>
-      <SeasonIcon season={s} size={18} />
+      <WheelIcon category={s} size={18} />
       {prefix} {st.label.toLowerCase()}
     </span>
   );
@@ -121,7 +121,7 @@ export function BottleSeasons({ entry, compact = false, small = false }: { entry
         labelFor={(c) => labelFor(wheelSpec.key, c)}
         fill={dist}
         fillLabel={entry.name}
-        {...seasonExtras()}
+        {...wheelExtras()}
       />
     </div>
   );
@@ -167,9 +167,9 @@ export function FitRadar({ entry, viewerId, excludeItemId, compact = true }: { e
         axes={radarSpec.vocabulary}
         labelFor={(a) => labelFor(radarSpec.key, a)}
         highlight={dominantAccords(bottle)}
-        highlightLabel={`${entry.name}'s dominant accords`}
+        highlightLabel={`${entry.name}'s dominant ${ui.words.radar}`}
         series={[
-          { id: "shelf", label: "Your shelf", color: "var(--mine)", values: shelfAccords, area: true },
+          { id: "shelf", label: `Your ${ui.words.shelf}`, color: "var(--mine)", values: shelfAccords, area: true },
           { id: "this", label: `${entry.name} adds`, color: "var(--theirs)", values: bottle },
         ]}
       />
@@ -194,17 +194,16 @@ export function TrustBadge({ entry }: { entry: CatalogEntry }) {
   );
 }
 
-const money = (v: number) => `$${Math.round(v)}`;
-
-/** Retail price and price per fluid ounce. */
+/** Price facts, from the category: retail and per fl oz, or release and market price. */
 export function RetailLine({ entry }: { entry: CatalogEntry }) {
-  const r = retailFacts(entry);
-  return (
-    <div className="retail-line">
-      <div><span className="subtle">Retail</span> <b className="tabular">{money(r.price)}</b> <span className="subtle">· {r.sizeMl} ml ({r.sizeOz} fl oz)</span></div>
-      <div><span className="subtle">Per fl oz</span> <b className="tabular">${r.perOz.toFixed(2)}</b></div>
-    </div>
-  );
+  const Line = ui.RetailLine;
+  return <Line entry={entry} />;
+}
+
+/** Category-only scorecard facts (wine: vintage, region, grapes, structure, drinking window). */
+export function CategoryFacts({ entry }: { entry: CatalogEntry }) {
+  const Extra = ui.ExtraFacts;
+  return Extra ? <Extra entry={entry} /> : null;
 }
 
 export function Description({ entry, clamp }: { entry: CatalogEntry; clamp?: number }) {

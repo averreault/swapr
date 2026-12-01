@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { labelDim } from "@/lib/category";
+import { labelDim, words } from "@/lib/category";
 import { catalog, pointById, projection } from "@/lib/engine";
 import { useSvgPointer } from "./useSvgPointer";
 
@@ -79,7 +79,7 @@ export function ScentMap({
   territory = true,
   onSelect,
   selected = [],
-  title = "Scent map",
+  title = words.map,
   legend = {},
 }: ScentMapProps) {
   const { ref, hover, setHover, toView, toPct } = useSvgPointer(W, H);
@@ -249,7 +249,7 @@ export function ScentMap({
           <div className="muted">{hoverEntry.brand}</div>
           <div className="subtle">
             {hoverStatus === "mine"
-              ? "On your shelf"
+              ? `In your ${words.shelf}`
               : hoverStatus === "leaving"
                 ? "You'd trade this away"
                 : hoverStatus === "incoming"
@@ -262,7 +262,7 @@ export function ScentMap({
       )}
 
       <div className="legend">
-        <span><i className="dot" style={{ background: "var(--mine)" }} />{legend.mine ?? "Your shelf"}</span>
+        <span><i className="dot" style={{ background: "var(--mine)" }} />{legend.mine ?? `Your ${words.shelf}`}</span>
         {leaving && <span><i className="dot" style={{ border: "2px solid var(--mine)", background: "transparent" }} />You give</span>}
         {incoming.length > 0 && <span><i className="dot" style={{ background: "var(--theirs)" }} />{legend.incoming ?? (incoming.length > 1 ? "Candidates" : "You get")}</span>}
         <span><i className="dot" style={{ background: "var(--dot-muted)" }} />Rest of catalog</span>

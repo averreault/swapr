@@ -2,7 +2,7 @@
 
 import type { Availability, OwnedItem, ResolvedItem, Valuation } from "@qzips/core";
 import { useMemo, useState } from "react";
-import { itemSubtitle, plugin } from "@/lib/category";
+import { amountText, itemSubtitle, plugin, ui, words } from "@/lib/category";
 import { entries } from "@/lib/engine";
 import { useStore, type BottleInput } from "@/lib/store";
 
@@ -34,9 +34,9 @@ function Stars({ value, onChange, label }: { value: number | undefined; onChange
   );
 }
 
-const { unit } = plugin.valuation;
+const { amount } = ui;
 
-/** The viewer's bottles, editable: rating, status, size, fill, price; add and remove. */
+/** The viewer's bottles, editable: rating, status, size / quantity, fill / condition, price; add and remove. */
 export function ShelfEditor({ items, vals }: { items: ResolvedItem[]; vals: Valuation[] }) {
   const { updateBottle, removeBottle } = useStore();
   const [editing, setEditing] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function ShelfEditor({ items, vals }: { items: ResolvedItem[]; vals: Valu
       <div style={{ overflowX: "auto" }}>
         <table className="data">
           <thead>
-            <tr><th>{plugin.viz.itemNoun}</th><th>Fill</th><th>Your rating</th><th>Estimated value</th><th>Your price</th><th>Trade status</th><th /></tr>
+            <tr><th>{plugin.viz.itemNoun}</th><th>{amount.fillLabel.replace(/ \(%\)$/, "")}</th><th>Your rating</th><th>Estimated value</th><th>Your price</th><th>Trade status</th><th /></tr>
           </thead>
           <tbody>
             {items.map((r, i) =>
@@ -59,7 +59,7 @@ export function ShelfEditor({ items, vals }: { items: ResolvedItem[]; vals: Valu
               ) : (
                 <tr key={r.item.id}>
                   <td><b>{r.entry.name}</b><div className="subtle">{r.entry.brand} · {itemSubtitle(r.entry.meta)}</div></td>
-                  <td className="tabular">{Math.round(r.item.fill * 100)}% of {r.item.size} {unit}</td>
+                  <td className="tabular">{amountText(r.item)}</td>
                   <td><Stars value={r.item.rating} label={`Your rating for ${r.entry.name}`} onChange={(rating) => updateBottle(r.item.id, { rating })} /></td>
                   <td className="tabular">${Math.round(vals[i]!.estimate)} <span className="subtle">(${Math.round(vals[i]!.low)}–${Math.round(vals[i]!.high)}, {vals[i]!.basis === "comps" ? `${vals[i]!.compCount} comps` : "retail-based"})</span></td>
                   <td className="tabular">{vals[i]!.ownerPrice ? <>${vals[i]!.ownerPrice!.value} <span className="subtle">{vals[i]!.ownerPrice!.position === "within" ? "in range" : vals[i]!.ownerPrice!.position}</span></> : <span className="subtle">—</span>}</td>
@@ -79,7 +79,7 @@ export function ShelfEditor({ items, vals }: { items: ResolvedItem[]; vals: Valu
                       className="btn btn-sm btn-danger"
                       aria-label={`Remove ${r.entry.name}`}
                       onClick={() => {
-                        if (window.confirm(`Remove ${r.entry.name} from your shelf?`)) removeBottle(r.item.id);
+                        if (window.confirm(`Remove ${r.entry.name} from your ${words.shelf}?`)) removeBottle(r.item.id);
                       }}
                     >
                       ✕
@@ -111,10 +111,16 @@ function EditRow({ r, onDone }: { r: ResolvedItem; onDone: () => void }) {
     <tr>
       <td><b>{r.entry.name}</b><div className="subtle">{r.entry.brand}</div></td>
       <td>
-        <label className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
-          <input className="input input-sm" inputMode="numeric" value={fill} onChange={(e) => setFill(e.target.value)} aria-label="Fill percent" />% of
-          <input className="input input-sm" inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value)} aria-label={`Size in ${unit}`} />{unit}
-        </label>
+        <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+          <label className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
+            <input className="input input-sm" inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value)} aria-label={amount.sizeLabel} />
+            <span className="subtle">{amount.sizeLabel}</span>
+          </label>
+          <label className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
+            <input className="input input-sm" inputMode="numeric" value={fill} onChange={(e) => setFill(e.target.value)} aria-label={amount.fillLabel} />
+            <span className="subtle">{amount.fillLabel}</span>
+          </label>
+        </div>
       </td>
       <td />
       <td className="subtle">{err ?? "Value updates when you save"}</td>
@@ -134,8 +140,11 @@ function EditRow({ r, onDone }: { r: ResolvedItem; onDone: () => void }) {
 
 function validate(size: string, fill: string, price: string): string | null {
   const s = Number(size), f = Number(fill), p = Number(price);
-  if (!size || !Number.isFinite(s) || s <= 0 || s > 1000) return `Size must be 1–1000 ${unit}`;
-  if (fill === "" || !Number.isFinite(f) || f < 0 || f > 100) return "Fill must be 0–100%";
+  const sizeName = amount.sizeLabel.replace(/ \(.*\)$/, "");
+  const fillName = amount.fillLabel.replace(/ \(.*\)$/, "");
+  if (!size || !Number.isFinite(s) || s <= 0 || s > amount.sizeMax || (amount.sizeDefault === 1 && !Number.isInteger(s)))
+    return `${sizeName} must be 1–${amount.sizeMax}`;
+  if (fill === "" || !Number.isFinite(f) || f < 0 || f > 100) return `${fillName} must be 0–100%`;
   if (price !== "" && (!Number.isFinite(p) || p < 0)) return "Price must be a number";
   return null;
 }
@@ -145,7 +154,7 @@ function AddBottle() {
   const sorted = useMemo(() => [...entries].sort((a, b) => a.brand.localeCompare(b.brand) || a.name.localeCompare(b.name)), []);
   const [open, setOpen] = useState(false);
   const [catalogId, setCatalogId] = useState(sorted[0]?.id ?? "");
-  const [size, setSize] = useState("100");
+  const [size, setSize] = useState(String(amount.sizeDefault));
   const [fill, setFill] = useState("100");
   const [price, setPrice] = useState("");
   const [rating, setRating] = useState<Rating>(3);
@@ -189,13 +198,13 @@ function AddBottle() {
       <h3 style={{ marginBottom: 10 }}>Add a {plugin.viz.itemNoun}</h3>
       <div className="form-grid">
         <label className="field wide">
-          Fragrance
+          {words.product}
           <select value={catalogId} onChange={(e) => setCatalogId(e.target.value)}>
             {sorted.map((e) => <option key={e.id} value={e.id}>{e.brand} — {e.name}</option>)}
           </select>
         </label>
-        <label className="field">Size ({unit})<input inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value)} /></label>
-        <label className="field">Fill (%)<input inputMode="numeric" value={fill} onChange={(e) => setFill(e.target.value)} /></label>
+        <label className="field">{amount.sizeLabel}<input inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value)} /></label>
+        <label className="field">{amount.fillLabel}<input inputMode="numeric" value={fill} onChange={(e) => setFill(e.target.value)} /></label>
         <label className="field">Your price ($, optional)<input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
         <label className="field">
           Trade status
@@ -206,7 +215,7 @@ function AddBottle() {
         <div className="field">Your rating<Stars value={rating} label="Your rating" onChange={setRating} /></div>
       </div>
       <div className="row" style={{ marginTop: 12 }}>
-        <button className="btn btn-primary" onClick={submit} disabled={!!invalid || busy || storage === "loading"}>{busy ? "Saving…" : "Add to shelf"}</button>
+        <button className="btn btn-primary" onClick={submit} disabled={!!invalid || busy || storage === "loading"}>{busy ? "Saving…" : `Add to ${words.shelf}`}</button>
         <button className="btn" onClick={() => setOpen(false)}>Cancel</button>
         {(invalid || error) && <span className="subtle" style={{ color: "var(--bad)" }}>{error ?? invalid}</span>}
       </div>

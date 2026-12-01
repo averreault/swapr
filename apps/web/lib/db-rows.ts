@@ -1,55 +1,55 @@
 /**
  * Converts between Supabase rows (integer ids, snake_case) and the app's
- * shapes. Used only by the API routes.
+ * shapes. Used only by the API routes. Column names come from the category's
+ * DbSchema (collection.fragrance_id / cellar.wine_id...).
  */
-import type { InventoryRow } from "./category";
+import type { InventoryRow } from "@/categories/types";
+import type { DbSchema } from "./db-schema";
 import type { StoredSwipe, StoredTrade } from "./persistence";
 import { fromDbId, toDbId } from "./supabase-server";
 
-export interface DbBottle {
-  bottle_id: number;
-  user_id: number;
-  fragrance_id: number;
-  bottle_size: number;
-  fill_level: number;
-  user_valuation: number | null;
-  trade_status: InventoryRow["trade_status"];
-  user_rating: number | null;
-}
+/** An inventory row as stored: integer ids, the category's own columns. */
+export type DbBottle = Record<string, number | string | null>;
 
-export const bottleFromDb = (r: DbBottle): InventoryRow => ({
-  bottle_id: fromDbId(r.bottle_id),
-  user_id: fromDbId(r.user_id),
-  fragrance_id: fromDbId(r.fragrance_id),
-  bottle_size: Number(r.bottle_size),
-  fill_level: Number(r.fill_level),
-  user_valuation: r.user_valuation == null ? null : Number(r.user_valuation),
-  trade_status: r.trade_status,
-  user_rating: r.user_rating == null ? null : Number(r.user_rating),
-});
+const optNum = (v: unknown) => (v == null ? null : Number(v));
+
+export function bottleFromDb(s: DbSchema, r: DbBottle): InventoryRow {
+  return {
+    [s.id]: fromDbId(r[s.id] as number),
+    user_id: fromDbId(r.user_id as number),
+    [s.item]: fromDbId(r[s.item] as number),
+    [s.size]: Number(r[s.size]),
+    [s.fill]: Number(r[s.fill]),
+    user_valuation: optNum(r.user_valuation),
+    trade_status: r.trade_status,
+    user_rating: optNum(r.user_rating),
+  } as unknown as InventoryRow;
+}
 
 const STATUSES = new Set(["want", "open", "not_available"]);
 
-/** Validates a bottle sent by the browser. Throws on bad input. */
-export function bottleToDb(r: Partial<InventoryRow>): Omit<DbBottle, "bottle_id"> & { bottle_id?: number } {
-  const size = Number(r.bottle_size);
-  const fill = Number(r.fill_level);
+/** Validates an inventory row sent by the browser. Throws on bad input. */
+export function bottleToDb(s: DbSchema, input: Partial<InventoryRow>): DbBottle {
+  const r = input as Record<string, unknown>;
+  const size = Number(r[s.size]);
+  const fill = Number(r[s.fill]);
   const rating = r.user_rating == null ? null : Number(r.user_rating);
   const price = r.user_valuation == null ? null : Number(r.user_valuation);
-  if (!r.user_id || !r.fragrance_id) throw new Error("user_id and fragrance_id are required");
-  if (!Number.isFinite(size) || size <= 0 || size > 1000) throw new Error("bottle_size must be 1-1000 ml");
-  if (!Number.isFinite(fill) || fill < 0 || fill > 100) throw new Error("fill_level must be 0-100");
+  if (!r.user_id || !r[s.item]) throw new Error(`user_id and ${s.item} are required`);
+  if (!Number.isFinite(size) || size <= 0 || size > s.sizeMax || (s.integerSize && !Number.isInteger(size)))
+    throw new Error(`${s.size} must be 1-${s.sizeMax}`);
+  if (!Number.isFinite(fill) || fill < 0 || fill > 100) throw new Error(`${s.fill} must be 0-100`);
   if (rating !== null && !(Number.isInteger(rating) && rating >= 1 && rating <= 5)) throw new Error("user_rating must be 1-5");
   if (price !== null && !(Number.isFinite(price) && price >= 0)) throw new Error("user_valuation must be >= 0");
   if (!STATUSES.has(String(r.trade_status))) throw new Error("trade_status must be want, open or not_available");
   return {
-    ...(r.bottle_id ? { bottle_id: toDbId(r.bottle_id) } : {}),
-    user_id: toDbId(r.user_id),
-    fragrance_id: toDbId(r.fragrance_id),
-    bottle_size: Math.round(size),
-    fill_level: Math.round(fill),
+    ...(r[s.id] ? { [s.id]: toDbId(String(r[s.id])) } : {}),
+    user_id: toDbId(String(r.user_id)),
+    [s.item]: toDbId(String(r[s.item])),
+    [s.size]: Math.round(size),
+    [s.fill]: Math.round(fill),
     user_valuation: price,
-    trade_status: r.trade_status!,
+    trade_status: String(r.trade_status),
     user_rating: rating,
   };
 }

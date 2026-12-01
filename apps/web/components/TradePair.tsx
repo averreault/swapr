@@ -2,11 +2,12 @@
 
 import type { ResolvedItem, TradeProposal, Valuation } from "@qzips/core";
 import { useState, type MouseEvent, type ReactNode } from "react";
-import { itemSubtitle, labelFor, plugin } from "@/lib/category";
+import { amountText, itemSubtitle, labelFor, plugin } from "@/lib/category";
 import { userName } from "@/lib/engine";
 import { BottleArt } from "./BottleArt";
 import {
   BrandLine,
+  CategoryFacts,
   Description,
   entryMainSeasonDist,
   FitRadar,
@@ -18,7 +19,6 @@ import {
 import { Swatch, topTags } from "./TradeParts";
 import { useFlipHeight } from "./useFlipHeight";
 
-const { unit } = plugin.valuation;
 const money = (v: number) => `$${Math.round(Math.abs(v))}`;
 
 interface Props {
@@ -86,7 +86,7 @@ function CardBasics({ item, value, children, inButton = false }: { item: Resolve
       <div className="subtle">{itemSubtitle(entry.meta)}</div>
       <RatingLine entry={entry} />
       <div className="pair-facts">
-        <span className="tabular">{Math.round(item.item.fill * 100)}% of {item.item.size} {unit}</span>
+        <span className="tabular">{amountText(item.item)}</span>
         <span className="tabular" title={`Range $${Math.round(value.low)}–$${Math.round(value.high)}`}>≈ {money(value.estimate)}</span>
       </div>
       {children}
@@ -102,7 +102,7 @@ function StaticBottleCard({ label, item, value, note }: { label: string; item: R
       <div className="card pair-static">
         <Swatch entry={entry}>
           <span className="owner">{label}</span>
-          <div className="art"><BottleArt entry={entry} fill={item.item.fill} size={130} /></div>
+          <div className="art"><BottleArt entry={entry} fill={item.item.fill} size={130} count={item.item.size} /></div>
         </Swatch>
         <div className="front-body">
           <CardBasics item={item} value={value}>
@@ -149,7 +149,7 @@ export function ScorecardFlipCard({
           <div ref={frontRef} className="face-content">
             <Swatch entry={entry}>
               <span className="owner">{label}</span>
-              <div className="art"><BottleArt entry={entry} fill={item.item.fill} size={130} /></div>
+              <div className="art"><BottleArt entry={entry} fill={item.item.fill} size={130} count={item.item.size} /></div>
             </Swatch>
             <div className="front-body">
               <CardBasics item={item} value={value} inButton>
@@ -170,6 +170,7 @@ export function ScorecardFlipCard({
               <button className="btn icon" onClick={flip} aria-label="Show the bottle">↻</button>
             </div>
             <Description entry={entry} />
+            <CategoryFacts entry={entry} />
             {flipped && <FitRadar entry={entry} viewerId={viewerId} excludeItemId={excludeItemId} />}
             {flipped && <NotePyramid entry={entry} compact />}
             <RetailLine entry={entry} />

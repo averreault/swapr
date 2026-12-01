@@ -1,0 +1,37 @@
+winery_id,winery_name,country,region,winery_tier,founded,trust_score
+1,Château Margaux,France,Bordeaux,icon,1590,97.1
+2,Château Lynch-Bages,France,Bordeaux,classic,1749,93.4
+3,Maison Louis Jadot,France,Burgundy,classic,1859,91.8
+4,Domaine William Fèvre,France,Burgundy,classic,1959,90.6
+5,E. Guigal,France,Rhône,classic,1946,92.7
+6,Château de Beaucastel,France,Rhône,classic,1909,92.1
+7,Domaine Huet,France,Loire,boutique,1928,90.2
+8,Dom Pérignon,France,Champagne,icon,1921,95.8
+9,Veuve Clicquot,France,Champagne,classic,1772,90.4
+10,Château Suduiraut,France,Bordeaux,classic,1580,89.3
+11,Domaine Tempier,France,Provence,boutique,1834,89.9
+12,Château d'Esclans,France,Provence,value,2006,82.5
+13,Marchesi Antinori,Italy,Tuscany,classic,1385,93.0
+14,Tenuta San Guido,Italy,Tuscany,icon,1944,96.3
+15,Gaja,Italy,Piedmont,icon,1859,95.2
+16,G.D. Vajra,Italy,Piedmont,boutique,1972,89.1
+17,Allegrini,Italy,Veneto,classic,1854,88.4
+18,Frank Cornelissen,Italy,Sicily,natural,2001,79.6
+19,La Marca,Italy,Veneto,value,1968,76.2
+20,Vega Sicilia,Spain,Ribera del Duero,icon,1864,96.0
+21,La Rioja Alta,Spain,Rioja,classic,1890,91.3
+22,Bodegas Muga,Spain,Rioja,classic,1932,90.1
+23,Taylor's,Portugal,Douro,classic,1692,92.2
+24,Ridge Vineyards,USA,Santa Cruz Mountains,classic,1962,92.4
+25,Opus One,USA,Napa Valley,icon,1979,94.1
+26,Caymus Vineyards,USA,Napa Valley,classic,1972,86.3
+27,Meiomi,USA,California,value,2006,73.8
+28,Domaine Serene,USA,Oregon,classic,1989,87.9
+29,Penfolds,Australia,South Australia,icon,1844,93.6
+30,Cloudy Bay,New Zealand,Marlborough,classic,1985,89.0
+31,Kim Crawford,New Zealand,Marlborough,value,1996,78.1
+32,Catena Zapata,Argentina,Mendoza,classic,1902,90.3
+33,Dr. Loosen,Germany,Mosel,classic,1805,91.1
+34,Gut Oggau,Austria,Burgenland,natural,2007,80.7
+35,Château Musar,Lebanon,Bekaa Valley,boutique,1930,88.2
+36,Kanonkop,South Africa,Stellenbosch,classic,1910,87.4

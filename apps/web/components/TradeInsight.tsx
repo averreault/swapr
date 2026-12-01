@@ -2,7 +2,7 @@
 
 import { profileAfterTrade, readTags, type CollectionProfile, type TradeProposal, type WeightedSetFeature } from "@qzips/core";
 import { useMemo } from "react";
-import { labelFor, plugin, wheelSpec } from "@/lib/category";
+import { labelFor, plugin, ui, wheelSpec, words } from "@/lib/category";
 import { profileOf, resolvedItemsOf } from "@/lib/engine";
 import { useStore } from "@/lib/store";
 import { FeatureInfo } from "./TradeParts";
@@ -32,7 +32,7 @@ function pros(p: TradeProposal, before: CollectionProfile, after: CollectionProf
     .sort((x, y) => y.d - x.d)
     .slice(0, 2)
     .map((d) => labelFor(radarSpec.key, d.t));
-  if (gains.length) out.push(`Adds more ${gains.join(" and ")} to your shelf`);
+  if (gains.length) out.push(`Adds more ${gains.join(" and ")} to your ${words.shelf}`);
 
   const sb = before.distributions[wheelSpec.key] ?? {};
   const sa = after.distributions[wheelSpec.key] ?? {};
@@ -49,8 +49,9 @@ function pros(p: TradeProposal, before: CollectionProfile, after: CollectionProf
   if (rating >= 4.0) out.push(`Well rated: ${rating.toFixed(1)}★ from ${entry.dataPoints.toLocaleString()} ratings`);
 
 
-  const fill = p.them.gives.item.fill;
-  if (fill >= 0.75) out.push(`Mostly full: about ${Math.round(fill * 100)}% left`);
+  const condition = ui.amount.pro(p.them.gives.item.fill);
+  if (condition) out.push(condition);
+  out.push(...(ui.extraPros?.(entry, p.them.gives.item) ?? []));
 
   if (p.suggestedCash < 0) out.push(`They add ${money(p.suggestedCash)} to even it out`);
   else if (p.suggestedCash === 0) out.push("An even swap, no cash needed");
@@ -62,7 +63,7 @@ function pros(p: TradeProposal, before: CollectionProfile, after: CollectionProf
     if (fresh.length >= 3) out.push(`${fresh.length} notes you don't have yet, like ${fresh.slice(0, 2).join(" and ")}`);
   }
 
-  return out.slice(0, 6);
+  return out.slice(0, 7);
 }
 
 /** Why this trade: the bottle's pros, each with a plus. */

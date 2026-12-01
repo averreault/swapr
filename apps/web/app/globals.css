@@ -97,7 +97,9 @@ h3 { font-size: 16px; }
 }
 .brand { font-family: var(--font-display); font-weight: 700; font-size: 22px; text-decoration: none; }
 .brand { letter-spacing: -0.02em; }
+.brand { display: inline-flex; align-items: baseline; gap: 0; position: relative; }
 .brand .brand-scent { color: var(--accent); font-weight: 500; }
+.brand-home { text-decoration: none; }
 .nav { display: flex; gap: 4px; flex-wrap: wrap; }
 .nav a {
   text-decoration: none; padding: 6px 12px; border-radius: 999px; color: var(--ink-2); font-weight: 500;
@@ -556,7 +558,7 @@ h3 .info-btn { vertical-align: 2px; }
 /* breathing room between the notes and the retail price */
 .scorecard .retail-line { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
 /* Likes notification bubble: orange */
-.nav .count.count-likes { background: #e8590c; color: #fff; }
+.nav .count.count-likes { background: var(--like, #e8590c); color: #fff; }
 
 .like-item { display: flex; flex-direction: column; gap: 10px; }
 .like-item-actions { justify-content: space-between; flex-wrap: nowrap; }
@@ -587,3 +589,94 @@ h3 .info-btn { vertical-align: 2px; }
 .standout-actions { margin-top: auto; padding-top: 10px; justify-content: space-between; flex-wrap: nowrap; }
 .standout-tag { color: var(--accent); font-weight: 700; }
 .link-btn { background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* ---------- Category switcher (the logo's first word) ---------- */
+.brand-switch { position: relative; display: inline-block; }
+.brand-switch > summary { list-style: none; cursor: pointer; border-radius: 8px; padding: 0 2px; display: inline-flex; align-items: baseline; gap: 2px; }
+.brand-switch > summary::-webkit-details-marker { display: none; }
+.brand-switch > summary:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.brand-switch > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.brand-caret { font-size: 12px; opacity: 0.7; transform: translateY(-2px); }
+.brand-menu {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 30; min-width: 260px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
+  padding: 6px; font: 400 14px var(--font); letter-spacing: 0;
+}
+.brand-option {
+  display: grid; grid-template-columns: 1fr auto; gap: 0 8px; width: 100%; text-align: left;
+  padding: 8px 10px; border: 0; background: none; border-radius: 8px; cursor: pointer;
+}
+.brand-option:hover, .brand-option:focus-visible { background: var(--surface-2); outline: none; }
+.brand-option .subtle { grid-column: 1; font-size: 12px; }
+.brand-option-name { font: 700 17px var(--font-display); }
+.brand-option-name b { font-weight: 500; }
+.brand-option.fragrance .brand-option-name b { color: #a8461e; }
+.brand-option.wine .brand-option-name b { color: #8b1a2b; }
+.brand-option-check { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--accent); font-weight: 700; }
+.boot { min-height: 100vh; }
+
+/* ---------- Wine scorecard facts ---------- */
+.wine-facts { display: grid; gap: 10px; margin: 4px 0; }
+.wine-dl { display: grid; gap: 4px; margin: 0; font-size: 13px; }
+.wine-dl > div { display: grid; grid-template-columns: 64px 1fr; gap: 8px; }
+.wine-dl dt { color: var(--ink-3); }
+.wine-dl dd { margin: 0; }
+.structure { display: grid; gap: 3px; font-size: 12px; }
+.structure-row { display: grid; grid-template-columns: 70px 36px max-content 1fr; align-items: center; gap: 6px; }
+.structure-ends:last-child { text-align: left; }
+.structure-ends { font-size: 11px; }
+.structure-row .structure-ends:nth-child(2) { text-align: right; }
+.structure-dots { display: inline-flex; gap: 3px; }
+.structure-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--grid); display: inline-block; }
+.structure-dots i.on { background: var(--accent); }
+.window { font-size: 12px; }
+.window-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+.window-chip { font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); }
+.window-chip.hold { color: var(--mine); background: var(--mine-wash); }
+.window-chip.ready, .window-chip.peak { color: var(--good); background: var(--theirs-wash); }
+.window-chip.late { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.window-chip.past { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+.window-bar { position: relative; height: 8px; border-radius: 4px; background: var(--grid); }
+.window-ready { position: absolute; top: 0; bottom: 0; border-radius: 4px; background: color-mix(in srgb, var(--accent) 55%, transparent); }
+.window-now { position: absolute; top: -3px; width: 3px; height: 14px; margin-left: -1.5px; border-radius: 2px; background: var(--ink); }
+.window-scale { display: flex; justify-content: space-between; margin-top: 3px; font-size: 11px; }
+.retail-line .up { color: var(--good); font-size: 12px; font-weight: 600; }
+.retail-line .down { color: var(--bad); font-size: 12px; font-weight: 600; }
+
+/* ---------- wine swapr theme: dark red instead of rust orange ---------- */
+:root[data-category="wine"] {
+  --page: #f5eeec;
+  --surface: #fdfafa;
+  --surface-2: #f1e5e3;
+  --ink: #2b1a20;
+  --ink-2: #6b5a60;
+  --ink-3: #94858a;
+  --accent: #8b1a2b; /* wine red: logo word, eyebrows, focus */
+  --primary: #5c1424; /* primary buttons, active nav */
+  --on-primary: #ffffff;
+  --border: rgba(60, 20, 30, 0.13);
+  --grid: #ecdedb;
+  --axis: #cdbab6;
+  --dot-muted: #cdbab6;
+  --like: #9b1b30;
+  --shadow: 0 1px 2px rgba(60, 20, 30, 0.06), 0 8px 24px rgba(60, 20, 30, 0.07);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-category="wine"]:not([data-theme="light"]) {
+    --page: #140c0f;
+    --surface: #1e1418;
+    --surface-2: #2a1c22;
+    --ink: #f1e6e8;
+    --ink-2: #b8a6ab;
+    --ink-3: #85747a;
+    --accent: #e0707f;
+    --primary: #f1e6e8;
+    --on-primary: #140c0f;
+    --border: rgba(255, 255, 255, 0.1);
+    --grid: #33242a;
+    --axis: #4a3640;
+    --dot-muted: #4d3a42;
+    --like: #c0394f;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+  }
+}
