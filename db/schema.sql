@@ -47,7 +47,7 @@ CREATE TABLE collection (
   fill_level      SMALLINT NOT NULL CHECK (fill_level BETWEEN 0 AND 100),
   user_valuation  NUMERIC(10,2),
   trade_status    TEXT NOT NULL CHECK (trade_status IN ('want','open','not_available')),
-  user_rating     SMALLINT CHECK (user_rating BETWEEN 1 AND 5)  -- PROPOSED: "love it" 1-5, drives the taste profile
+  user_rating     SMALLINT CHECK (user_rating BETWEEN 1 AND 5)  -- "love it" 1-5, drives the Preference score
 );
 CREATE INDEX collection_user_idx ON collection(user_id);
 CREATE INDEX collection_tradeable_idx ON collection(trade_status) WHERE trade_status <> 'not_available';
@@ -62,12 +62,18 @@ CREATE TABLE price_comps (
   source         TEXT NOT NULL
 );
 
--- PROPOSED: swipes (module 4) and trades (modules 5-9).
+-- Swipes (module 4) and trades (modules 5-9). The deployed versions, with the
+-- integer ids that data/catalog.sql uses, are in db/supabase.sql.
 CREATE TABLE swipes (
   user_id       TEXT NOT NULL REFERENCES users(user_id),
   proposal_key  TEXT NOT NULL,     -- sorted pair of bottle_ids
   decision      TEXT NOT NULL CHECK (decision IN ('yes','no')),
   decided_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  mode          TEXT,             -- familiar / balanced / discovery
+  compatibility NUMERIC,          -- Trade Compatibility Score shown, 0..1
+  mutual_score  NUMERIC,
+  simulated     BOOLEAN NOT NULL DEFAULT false,
+  proposal      JSONB,
   PRIMARY KEY (user_id, proposal_key)
 );
 
@@ -79,5 +85,10 @@ CREATE TABLE trades (
   bottle_b     TEXT NOT NULL REFERENCES collection(bottle_id),
   state        TEXT NOT NULL,       -- see packages/core/src/trade.ts
   cash_a_to_b  NUMERIC(10,2) NOT NULL DEFAULT 0,
-  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+  proposal_key TEXT NOT NULL,
+  mode         TEXT,
+  data         JSONB NOT NULL,      -- offer, inspections, history
+  proposal     JSONB NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );

@@ -9,6 +9,44 @@ const noun = plugin.viz.itemNoun;
 const nouns = plugin.viz.itemNounPlural;
 
 export const SCORE_INFO: Record<string, { title: string; body: ReactNode }> = {
+  compat: {
+    title: "Trade compatibility",
+    body: (
+      <>
+        How good this trade is overall, from three parts: <b>Preference</b> (will you enjoy it), <b>Value</b>{" "}
+        (is it fair) and <b>Discovery</b> (does it add something new). Your mode sets the mix: Familiar
+        55 / 35 / 10, Balanced 40 / 35 / 25, Discovery 25 / 35 / 40. Value always counts 35%, so fairness never
+        drops out. Each side of the trade gets its own score.
+      </>
+    ),
+  },
+  preference: {
+    title: "Preference",
+    body: (
+      <>
+        How likely you are to enjoy it: how close it is to the {nouns} you rate highly, shared notes and
+        seasons, and brands you already like.
+      </>
+    ),
+  },
+  value: {
+    title: "Value",
+    body: (
+      <>
+        How fair the trade is. Both {nouns} are valued from retail price, resale comps, size, fill level and the
+        owners' asking prices. Closer values score higher; a cash top-up can close the gap.
+      </>
+    ),
+  },
+  discovery: {
+    title: "Discovery",
+    body: (
+      <>
+        How much it adds to your shelf: notes and a brand you don't own yet, and seasons your collection is
+        missing.
+      </>
+    ),
+  },
   similarity: {
     title: "Similarity",
     body: (

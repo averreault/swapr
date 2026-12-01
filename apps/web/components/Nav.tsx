@@ -16,19 +16,26 @@ const LINKS = [
 
 export function Nav() {
   const path = usePathname();
-  const { viewerId, setViewerId, matches, mode, swiped } = useStore();
-  const likeCount = useMemo(
-    () => incomingLikesFor(viewerId, { mode }).filter((p) => !swiped.has(p.key)).length,
-    [viewerId, mode, swiped],
-  );
+  const { viewerId, setViewerId, matches, mode, swiped, inventoryVersion, saveError } = useStore();
+  const likeCount = useMemo(() => {
+    const matched = new Set(matches.map((m) => m.proposal.key));
+    return incomingLikesFor(viewerId, { mode }).filter((p) => !swiped.has(p.key) && !matched.has(p.key)).length;
+  }, [viewerId, mode, swiped, matches, inventoryVersion]);
+  // Trades waiting on this user: theirs, and not finished or dead.
+  const activeTrades = matches.filter(
+    (m) =>
+      (m.trade.partyA === viewerId || m.trade.partyB === viewerId) &&
+      !["completed", "cancelled", "no-deal"].includes(m.trade.state),
+  ).length;
   return (
+    <>
     <header className="topbar">
       <Link href="/" className="brand">Q<span>Zips</span></Link>
       <nav className="nav" aria-label="Main">
         {LINKS.map((l) => (
           <Link key={l.href} href={l.href} aria-current={path === l.href ? "page" : undefined}>
             {l.label}
-            {l.href === "/trades" && matches.length > 0 && <span className="count">{matches.length}</span>}
+            {l.href === "/trades" && activeTrades > 0 && <span className="count">{activeTrades}</span>}
             {l.href === "/likes" && likeCount > 0 && <span className="count">{likeCount}</span>}
           </Link>
         ))}
@@ -43,5 +50,7 @@ export function Nav() {
         </select>
       </label>
     </header>
+    {saveError && <div className="banner bad" role="alert" style={{ marginBottom: 16 }}>Couldn't save your last change: {saveError}</div>}
+    </>
   );
 }

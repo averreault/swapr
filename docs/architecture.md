@@ -10,7 +10,7 @@ plugin.
 | 2 | Valuation | `core/valuation.ts` `valueItem` | Rule | retail × fill × discount when < 3 comps |
 | 3 | Matching | `core/profile.ts` + `core/matching.ts` | Model | cold start uses the community rating |
 | 4 | Swipe | `SwipeRepository`, `isMutualMatch` | Person | next proposal |
-| 5 | Negotiate | `trade.ts` OFFER / ACCEPT / DECLINE | Person | decline → no-deal → sell listing |
+| 5 | Negotiate | `trade.ts` OFFER (either side, any cash; a new OFFER is a counter) / ACCEPT / DECLINE | Person | decline → no-deal → back to matching (or sell listing) |
 | 6 | Exchange | `ShippingProvider` (port) | Rule | retry, then a manual label |
 | 7 | Verify | `fillWithinTolerance` + INSPECTED | Person | fail → dispute; nothing ships |
 | 8 | Settle | `PaymentProvider` escrow (port) | Rule | no release until both checks pass |
@@ -64,9 +64,56 @@ colorways. Valuation uses size elasticity 0, because a size 10 isn't
     0.15·rating`. Exploration comes from the plugin's `explorationBoost`;
     for fragrance that's niche 1, indie 0.8, designer 0.2, clone and
     celebrity 0.1.
-- **Mutual score.** The harmonic mean of both sides' recommendations, damped
-  by value fairness and willingness (want vs. open). A re-rank keeps the feed
-  from reusing the same outgoing bottle.
+- **Preference** (strategy "Preference Score"). `0.4·affinity + 0.4·taste
+  similarity + 0.2·brand affinity`. Brand affinity is the user's average
+  rating of bottles from the same brand (0.5 if they own none).
+- **Discovery** (strategy "Discovery Score"). `0.35·novelty + 0.25·new notes
+  + 0.15·new brand + 0.15·gap-fill + 0.1·exploration`. New notes is
+  1 − the share of the candidate's notes already on the shelf; seasonal
+  overlap comes in through novelty and gap-fill.
+- **Value** (strategy "Value Score"). Fairness: 1 − |value gap| / larger value,
+  from the valuations (retail, comps, size, fill, owner's price).
+- **Trade Compatibility Score**, per side:
+  `w_p·Preference + w_v·Value + w_d·Discovery`, weights by mode
+  (`COMPATIBILITY_WEIGHTS` in `profile.ts`):
+
+  | Mode | Preference | Value | Discovery |
+  |---|---|---|---|
+  | Familiar | 55% | 35% | 10% |
+  | Balanced (MVP formula) | 40% | 35% | 25% |
+  | Discovery | 25% | 35% | 40% |
+
+- **Mutual score** (ranks the feed). The harmonic mean of both sides'
+  compatibility scores, × (0.85 + 0.15·willingness) for want vs. open, ×
+  the mode's **lane fit**. The harmonic mean keeps one-sided deals low.
+  - The other collector's side is always scored in Balanced (we don't know
+    their mode), so switching your mode only moves your side.
+  - **Lane fit** (`laneFit`): Familiar wants preference ≥ discovery,
+    Discovery wants discovery ≥ preference, Balanced wants them within 0.1.
+    Off-lane trades are multiplied down (to as little as 0.5), not hidden.
+    Without it a very fair trade tops every mode: on the seed data the
+    Familiar and Discovery feeds shared their top pick 38% of the time; with
+    it, 5%.
+  - A re-rank shows each fragrance once (even from two owners) and keeps the
+    feed from reusing the same outgoing bottle.
+- **Recommendation** above is still used for catalog-wide suggestions (My
+  shelf "round out your shelf"), where there is no trade and so no Value.
+
+## Trade Success Probability
+
+`successFunnel` (`matching.ts`) counts, per proposal: decided (a real user
+swiped), liked, matched (both said yes), agreed, completed. Success rate =
+matched / decided. Swipes store the mode and scores they were shown with, so
+accepted vs. rejected outcomes can later fit the weights above. The
+`trade_success` view in `db/supabase.sql` computes the same numbers in SQL.
+
+## Persistence
+
+`apps/web/lib/persistence.ts` has one interface with two backends: Supabase
+(through the API routes in `apps/web/app/api/*`, service key on the server)
+when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set, otherwise the
+browser's localStorage. Tables: `collection` (with `user_rating`), `swipes`,
+`trades`; see `db/supabase.sql`.
 
 The matcher compares every pair, which is fine at pilot scale. At scale,
 pre-filter each user's candidates to the top-K from the recommender, using an

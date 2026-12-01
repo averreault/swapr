@@ -5,16 +5,16 @@ import { RECOMMENDATION_MODES } from "@qzips/core";
 import { MODE_COPY, plugin } from "@/lib/category";
 import { feedFor, resolvedItemsOf, userName } from "@/lib/engine";
 import { useStore } from "@/lib/store";
-import { TradeCard } from "./TradeCard";
+import { TradePair } from "./TradePair";
 import { TradeInsight } from "./TradeInsight";
 
 export function Discover() {
-  const { viewerId, mode, setMode, offerIds, toggleOffer, clearOffer, swiped, swipe, undo } = useStore();
+  const { viewerId, mode, setMode, offerIds, toggleOffer, clearOffer, swiped, swipe, undo, canUndo, inventoryVersion } = useStore();
   const [toast, setToast] = useState<string | null>(null);
-  const mine = useMemo(() => resolvedItemsOf(viewerId), [viewerId]);
+  const mine = useMemo(() => resolvedItemsOf(viewerId), [viewerId, inventoryVersion]);
   const tradeable = mine.filter((r) => r.item.availability !== "keep");
 
-  const feed = useMemo(() => feedFor(viewerId, { mode, offerIds }), [viewerId, mode, offerIds]);
+  const feed = useMemo(() => feedFor(viewerId, { mode, offerIds }), [viewerId, mode, offerIds, inventoryVersion]);
   const queue = feed.filter((p) => !swiped.has(p.key));
   const current = queue[0];
 
@@ -78,21 +78,21 @@ export function Discover() {
       </section>
 
       {current ? (
-        <div className="grid-discover">
-          <div className="stack" style={{ position: "sticky", top: 12 }}>
-            <TradeCard key={current.key} proposal={current} viewerId={viewerId} onDecide={decide} />
-            <div className="row" style={{ justifyContent: "space-between" }}>
-              <span className="subtle">{queue.length - 1} more proposals</span>
-              <button className="btn" onClick={undo} disabled={swiped.size === 0}>↶ Undo</button>
-            </div>
+        <div className="stack discover-main">
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <span className="subtle">
+              Trade with <b style={{ color: "var(--ink)" }}>{userName(current.them.userId)}</b> · {queue.length - 1} more {queue.length === 2 ? "proposal" : "proposals"}
+            </span>
+            <button className="btn btn-sm" onClick={undo} disabled={!canUndo}>↶ Undo</button>
           </div>
-          <TradeInsight proposal={current} viewerId={viewerId} />
+          <TradePair key={current.key} proposal={current} viewerId={viewerId} onDecide={decide} />
+          <TradeInsight key={`i-${current.key}`} proposal={current} viewerId={viewerId} collapsible />
         </div>
       ) : (
         <section className="card empty">
           <h2>You're all caught up</h2>
           <p className="muted">Try another mode, offer different {plugin.viz.itemNounPlural}, or undo a pass.</p>
-          <button className="btn" onClick={undo} disabled={swiped.size === 0}>↶ Undo last</button>
+          <button className="btn" onClick={undo} disabled={!canUndo}>↶ Undo last</button>
         </section>
       )}
       {toast && <div className="toast" role="status">{toast}</div>}
