@@ -69,7 +69,7 @@ export function TradeInsight({ proposal: p, viewerId }: { proposal: TradeProposa
 
       <div className="grid-2">
         <section className="card">
-          <div className="card-title"><h3>Accord profile <ChartInfo k="accords" /></h3></div>
+          <div className="card-title"><h3>Accord profile</h3></div>
           <AccordRadar
             {...axisExtras(radarSpec.key)}
             axes={radarSpec.vocabulary}

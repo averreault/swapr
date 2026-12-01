@@ -85,19 +85,13 @@ export function CategoryIcon({ featureKey, category, size = 20, x, y }: { featur
 /** Radar props for a weighted-set feature: per-axis picture and description. */
 export function axisExtras(featureKey: string) {
   return {
-    iconFor: (axis: string, x: number, y: number, size: number) => (
-      <CategoryIcon featureKey={featureKey} category={axis} x={x} y={y} size={size} />
-    ),
+    // The picture only shows inside each axis's tooltip, to keep the chart clean.
+    iconFor: (axis: string) => <CategoryIcon featureKey={featureKey} category={axis} size={34} />,
     describe: (axis: string) => describeCategory(featureKey, axis),
   };
 }
 
-/** Accord name with its picture, for chips and inline text. */
+/** Accord name as a chip. */
 export function CategoryChip({ featureKey, category }: { featureKey: string; category: string }) {
-  return (
-    <span className="note chip-icon">
-      <CategoryIcon featureKey={featureKey} category={category} size={16} />
-      {labelFor(featureKey, category)}
-    </span>
-  );
+  return <span className="note">{labelFor(featureKey, category)}</span>;
 }

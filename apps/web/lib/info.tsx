@@ -61,16 +61,6 @@ export const CHART_INFO: Record<string, { title: string; body: ReactNode; wide?:
       </>
     ),
   },
-  accords: {
-    title: "Accord profile",
-    body: (
-      <>
-        Each spoke is a scent family. The further out a line reaches, the stronger that family. Shapes are scaled to
-        each one's strongest accord so you can compare <b>character</b>, not loudness.{" "}
-        <b>Hover, tap or tab to any accord's picture</b> to see what it smells like and how each line scores on it.
-      </>
-    ),
-  },
   seasons: {
     title: "Season coverage",
     body: (

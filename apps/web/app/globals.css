@@ -200,7 +200,9 @@ select {
 
 /* ---------- charts ---------- */
 .viz { position: relative; width: 100%; }
-.viz svg { display: block; width: 100%; height: auto; overflow: visible; }
+.viz > svg { display: block; width: 100%; height: auto; overflow: visible; }
+/* icons inside chart tooltips keep their own size */
+.viz .tooltip svg.accord-icon { display: inline-block; width: 34px; height: 34px; max-width: none; margin: 0; flex: none; }
 .viz text { fill: var(--ink-2); font-size: 11px; font-family: var(--font); }
 .viz .label-strong { fill: var(--ink); font-weight: 600; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-2); margin-top: 8px; }
@@ -302,7 +304,7 @@ button.face:focus-visible { outline: 2px solid var(--accent); outline-offset: 3p
 
 .viewer { min-width: 0; max-width: 100%; }
 .viewer select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
-.face.back .viz.compact:not(.wheel) svg { max-width: 220px; margin: 0 auto; }
+.face.back .viz.compact:not(.wheel) > svg { max-width: 220px; margin: 0 auto; }
 .face.back .viz.compact:not(.wheel) .legend { justify-content: center; }
 .viz.compact.wheel text { font-size: 30px; }
 .viz.compact.wheel .legend { display: none; }
@@ -325,8 +327,6 @@ button.face:focus-visible { outline: 2px solid var(--accent); outline-offset: 3p
 .info-pop > b:first-child { display: block; margin-bottom: 4px; font-size: 14px; }
 .info-scale { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 11px; color: var(--ink-2); }
 .t-desc { color: var(--ink-2); margin: 2px 0 6px; font-size: 12px; line-height: 1.35; }
-.chip-icon { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 5px; }
-.style-line .accord-icon { vertical-align: -3px; }
 .lead-score { position: relative; padding-right: 28px; }
 .lead-score .info-btn { position: absolute; top: 8px; right: 8px; }
 .score .info-btn { width: 14px; height: 14px; font-size: 9px; }
@@ -334,3 +334,6 @@ h3 .info-btn { vertical-align: 2px; }
 
 .axis-target { cursor: help; outline: none; }
 .axis-target:focus-visible .axis-hit { stroke: var(--accent); stroke-width: 2; }
+.viz .axis-info { fill: var(--ink-3); font-size: 0.85em; }
+.axis-target:hover .axis-info, .axis-target:focus-visible .axis-info { fill: var(--ink); }
+.tooltip .t-head { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }

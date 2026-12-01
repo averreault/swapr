@@ -25,9 +25,12 @@ interface Props {
   normalize?: boolean;
   /** Small-card layout: short labels, larger type, no footnote. */
   compact?: boolean;
-  /** Optional picture per axis, drawn above its label (SVG; receives x, y, size). */
-  iconFor?: (axis: string, x: number, y: number, size: number) => ReactNode;
-  /** Optional explanation per axis, shown in the hover tooltip. */
+  /** Optional picture per axis, shown only inside that axis's tooltip. */
+  iconFor?: (axis: string) => ReactNode;
+  /**
+   * Optional explanation per axis. When set, each axis label gets its own
+   * info marker and becomes a hover/tap/Tab target for its tooltip.
+   */
   describe?: (axis: string) => string | undefined;
 }
 
@@ -36,10 +39,10 @@ const C = S / 2;
 const R_FULL = 118;
 
 export function AccordRadar({ axes, labelFor: fullLabel, series, normalize = true, compact = false, iconFor, describe }: Props) {
-  const labelFor = compact || iconFor ? (a: string) => fullLabel(a).split(" / ")[0]! : fullLabel;
-  // Icons need room around the rim: shrink the web a little.
-  const R = iconFor ? (compact ? 100 : 104) : R_FULL;
-  const iconSize = compact ? 30 : 24;
+  const info = Boolean(describe);
+  const labelFor = compact || info ? (a: string) => fullLabel(a).split(" / ")[0]! : fullLabel;
+  // Centered labels with an info marker need a little room around the rim.
+  const R = info ? (compact ? 104 : 108) : R_FULL;
   const { ref, hover, setHover, toView, toPct } = useSvgPointer(S, S);
   const n = axes.length;
   const angle = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / n;
@@ -95,10 +98,12 @@ export function AccordRadar({ axes, labelFor: fullLabel, series, normalize = tru
           const p = at(i, R);
           const cos = Math.cos(angle(i));
           const strong = hoverAxis === i ? "label-strong" : undefined;
-          if (iconFor) {
-            // Icon stacked over a centered label, so side labels don't run wide.
-            const l = at(i, R + (compact ? 34 : 30));
+          if (info) {
+            // Centered label + its own info marker, so side labels don't run wide.
+            const l = at(i, R + (compact ? 24 : 20));
             const d = describe?.(a);
+            const fs = compact ? 15 : 11;
+            const w = (labelFor(a).length + 2) * fs * 0.58 + 12;
             return (
               <g key={a}>
                 <line x1={C} y1={C} x2={p.x} y2={p.y} stroke={hoverAxis === i ? "var(--axis)" : "var(--grid)"} />
@@ -113,17 +118,17 @@ export function AccordRadar({ axes, labelFor: fullLabel, series, normalize = tru
                   onPointerDown={(e) => e.stopPropagation()}
                 >
                   <rect
-                    x={l.x - 34}
-                    y={l.y - iconSize - 2}
-                    width={68}
-                    height={iconSize + (compact ? 28 : 22)}
-                    rx={8}
+                    x={l.x - w / 2}
+                    y={l.y - fs * 0.9}
+                    width={w}
+                    height={fs * 1.8}
+                    rx={fs * 0.9}
                     className="axis-hit"
                     fill={hoverAxis === i ? "var(--surface-2)" : "transparent"}
                   />
-                  {iconFor(a, l.x - iconSize / 2, l.y - iconSize + 2, iconSize)}
-                  <text x={l.x} y={l.y + (compact ? 18 : 14)} textAnchor="middle" className={strong}>
+                  <text x={l.x} y={l.y + fs * 0.35} textAnchor="middle" className={strong}>
                     {labelFor(a)}
+                    <tspan className="axis-info" dx={fs * 0.3}>ⓘ</tspan>
                   </text>
                 </g>
               </g>
@@ -177,7 +182,10 @@ export function AccordRadar({ axes, labelFor: fullLabel, series, normalize = tru
             };
           })()}
         >
-          <b>{fullLabel(axes[hoverAxis]!)}</b>
+          <div className="t-head">
+            {iconFor?.(axes[hoverAxis]!)}
+            <b>{fullLabel(axes[hoverAxis]!)}</b>
+          </div>
           {describe?.(axes[hoverAxis]!) && <div className="t-desc">{describe(axes[hoverAxis]!)}</div>}
           {scaled.map((s) => (
             <div className="t-row" key={s.id}>

@@ -82,7 +82,7 @@ export function Compare() {
           <ScentMap mine={[a]} incoming={[b]} labelIds={[a, b]} territory={false} onSelect={pick} legend={{ mine: A.name, incoming: B.name }} />
         </section>
         <section className="card">
-          <div className="card-title"><h3>Accords <ChartInfo k="accords" /></h3></div>
+          <div className="card-title"><h3>Accords</h3></div>
           <AccordRadar
             {...axisExtras(radarSpec.key)}
             axes={radarSpec.vocabulary}
