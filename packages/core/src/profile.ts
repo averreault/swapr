@@ -144,6 +144,27 @@ export interface CandidateScores {
   certaintyGrade: Grade;
   /** Final score for the selected mode (0..1). */
   recommendation: number;
+  /**
+   * How much the user likes brands like this one (0..1): their ratings of
+   * bottles from the same brand, 0.5 when they own nothing from it.
+   */
+  brandAffinity: number;
+  /** Share of the candidate's notes/tags already on the shelf (0..1). */
+  tagOverlap: number;
+  /** Whether the user already owns something from this brand. */
+  brandOwned: boolean;
+  /**
+   * Strategy "Preference Score" (0..1): how likely the user is to enjoy it.
+   * Built from their ratings, similar notes and seasons, and brand preference.
+   * Mode-independent: modes change how much it counts, not what it is.
+   */
+  preference: number;
+  /**
+   * Strategy "Discovery Score" (0..1): how much novelty it adds. Built from
+   * note overlap, brand overlap, seasonal overlap / gaps and (for categories
+   * that define one) the exploration signal such as niche houses.
+   */
+  discovery: number;
 }
 
 export interface ScoringOptions {
@@ -262,6 +283,11 @@ export function scoreCandidate(
       certainty,
       certaintyGrade,
       recommendation: clamp01(base * 0.8 + certainty * 0.2),
+      brandAffinity: 0.5,
+      tagOverlap: 0,
+      brandOwned: false,
+      preference: quality,
+      discovery: clamp01(0.85 + 0.15 * explorationBoost),
     };
   }
 
@@ -316,6 +342,25 @@ export function scoreCandidate(
       break;
   }
 
+  // Brand preference: centered ratings of bottles from the same brand.
+  const sameBrand = owned.filter((r) => r.entry.brand === candidate.brand);
+  const brandOwned = sameBrand.length > 0;
+  const brandAffinity = brandOwned
+    ? clamp01(sameBrand.reduce((a, r) => a + (ratingOf(r.item) - 1) / 4, 0) / sameBrand.length)
+    : 0.5;
+  const tagOverlap = computeTagOverlap(plugin, owned, candidate);
+
+  // Preference: ratings-weighted closeness (notes, accords, seasons) + brand.
+  const preference = clamp01(0.4 * affinity + 0.4 * tasteFit + 0.2 * brandAffinity);
+  // Discovery: new notes, new brand, far from the shelf, fills a seasonal gap.
+  const discovery = clamp01(
+    0.35 * novelty +
+      0.25 * (1 - tagOverlap) +
+      0.15 * (brandOwned ? 0 : 1) +
+      0.15 * gapFill +
+      0.1 * explorationBoost,
+  );
+
   const nearest = sims[0]!;
   return {
     mode,
@@ -329,7 +374,77 @@ export function scoreCandidate(
     certainty,
     certaintyGrade,
     recommendation: clamp01(recommendation),
+    brandAffinity,
+    tagOverlap,
+    brandOwned,
+    preference,
+    discovery,
   };
+}
+
+/**
+ * Share of the candidate's tags (notes) that already appear somewhere on the
+ * shelf, averaged over the plugin's tag features (by weight).
+ */
+export function computeTagOverlap(
+  plugin: CategoryPlugin,
+  owned: readonly ResolvedItem[],
+  candidate: CatalogEntry,
+): number {
+  let total = 0;
+  let weight = 0;
+  for (const spec of plugin.features) {
+    if (spec.kind !== "tags") continue;
+    const tags = new Set(readTags(candidate, spec.key));
+    if (!tags.size) continue;
+    const have = new Set(owned.flatMap((r) => readTags(r.entry, spec.key)));
+    let shared = 0;
+    for (const t of tags) if (have.has(t)) shared++;
+    total += (shared / tags.size) * spec.weight;
+    weight += spec.weight;
+  }
+  return weight ? total / weight : 0;
+}
+
+// ---------------------------------------------------------------------------
+// Trade Compatibility Score (strategy formula)
+// ---------------------------------------------------------------------------
+
+export interface CompatibilityWeights {
+  preference: number;
+  value: number;
+  discovery: number;
+}
+
+/**
+ * Trade Compatibility Score weights per mode. Balanced is the strategy's MVP
+ * formula (40 / 35 / 25). Familiar shifts weight to Preference, Discovery
+ * shifts it to Discovery; Value always counts 35% so fairness never drops out.
+ */
+export const COMPATIBILITY_WEIGHTS: Record<RecommendationMode, CompatibilityWeights> = {
+  familiar: { preference: 0.55, value: 0.35, discovery: 0.1 },
+  balanced: { preference: 0.4, value: 0.35, discovery: 0.25 },
+  discovery: { preference: 0.25, value: 0.35, discovery: 0.4 },
+};
+
+export interface Compatibility {
+  preference: number;
+  value: number;
+  discovery: number;
+  weights: CompatibilityWeights;
+  /** Weighted sum, 0..1. */
+  score: number;
+}
+
+export function compatibilityScore(
+  scores: Pick<CandidateScores, "preference" | "discovery">,
+  value: number,
+  mode: RecommendationMode,
+): Compatibility {
+  const weights = COMPATIBILITY_WEIGHTS[mode];
+  const score =
+    weights.preference * scores.preference + weights.value * value + weights.discovery * scores.discovery;
+  return { preference: scores.preference, value, discovery: scores.discovery, weights, score: clamp01(score) };
 }
 
 /**

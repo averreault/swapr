@@ -11,7 +11,7 @@ following decisions:
 | Topic | What the demo does | Recommendation |
 |---|---|---|
 | **Accords** | The schema has notes but no accords. Accords are derived from the notes (`accords.ts`), with base notes weighted 1.0, middle 0.9 and top 0.7. | Keep deriving them, and maintain a controlled note vocabulary. Unknown notes are reported by the adapter (`warnings.unknownNotes`), and a test fails if seed notes are unmapped. |
-| **How much the owner likes a bottle** | The plan asks for a 1–5 "love it" rating, but `collection` has no column for it. Until it does, the adapter infers it from `trade_status`: `not_available` → 4, `open` → 3, `want` → 2. | Add `collection.user_rating`. Taste similarity and affinity depend on it, and the inferred values are a rough stand-in. |
+| **How much the owner likes a bottle** | `collection.user_rating` (1–5) now exists in the CSV, `db/supabase.sql` and the app (stars on My shelf). The seed CSV column is still blank, so until someone rates a bottle the adapter infers it from `trade_status`: `not_available` → 4, `open` → 3, `want` → 2. | Fill in `user_rating` in `data/collection.csv` with real ratings. The Preference score depends on it. |
 | **Product photos** | None in the data. The app draws a bottle from its concentration, tier, fill and accords. | Add `fragrances.image_url` (licensed photos). `BottleArt` already uses it when present. |
 | **Retail size** | `retail_value` has no size. The generator applies the rule from `catalog.sql`'s comment: 100 ml, except MFK 70 ml and CDG 50 ml. | Add `fragrances.retail_size_ml`. |
 | **Brand domain** | Carried through to the app (`meta.domain`) for logos. | No logos are fetched yet. Decide on a logo source with acceptable terms. |

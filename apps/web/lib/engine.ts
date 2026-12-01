@@ -1,6 +1,8 @@
 /**
- * Demo "backend": wires the core engine to the seed data in memory. In
- * production these become API calls; the shapes returned stay the same.
+ * Wires the core engine to the catalog and the current inventory. The catalog
+ * is static (generated from data/*.csv); the inventory starts from the seed
+ * collection and is replaced by the store once saved data loads (Supabase or
+ * this browser), and again after every edit on My shelf.
  */
 import {
   buildProfile,
@@ -14,7 +16,7 @@ import {
   type RecommendationMode,
   type ResolvedItem,
 } from "@qzips/core";
-import { labelFor, loadData, plugin } from "./category";
+import { labelFor, loadData, plugin, type InventoryRow } from "./category";
 
 const data = loadData();
 
@@ -25,6 +27,18 @@ export const comps = data.comps;
 export const projection = projectCatalog(plugin, entries);
 export const pointById = new Map(projection.points.map((p) => [p.id, p]));
 const userById = new Map(users.map((u) => [u.id, u]));
+
+/** Seed rows from data/collection.csv, in the DB row shape. */
+export const seedRows: readonly InventoryRow[] = data.rows.collection;
+
+/** Seed inventory from data/collection.csv. */
+export const seedInventory: ReadonlyMap<string, readonly OwnedItem[]> = data.itemsByUser;
+let inventory: ReadonlyMap<string, readonly OwnedItem[]> = seedInventory;
+
+/** Called by the store whenever the inventory changes. */
+export function setInventory(next: ReadonlyMap<string, readonly OwnedItem[]>) {
+  inventory = next;
+}
 
 export const userName = (id: string) => userById.get(id)?.displayName ?? id;
 
@@ -39,8 +53,8 @@ export function tasteSummary(userId: string): string {
   return `${top.join(" · ")}${season && wheel ? `, mostly ${labelFor(wheel, season).toLowerCase()}` : ""}`;
 }
 
-export function itemsOf(userId: string): OwnedItem[] {
-  return data.itemsByUser.get(userId) ?? [];
+export function itemsOf(userId: string): readonly OwnedItem[] {
+  return inventory.get(userId) ?? [];
 }
 
 export function resolvedItemsOf(userId: string): ResolvedItem[] {
@@ -64,7 +78,7 @@ export function feedFor(userId: string, opts: { mode: RecommendationMode; offerI
     plugin,
     catalog,
     comps,
-    itemsByUser: data.itemsByUser,
+    itemsByUser: inventory,
     viewerId: userId,
     offerItemIds: opts.offerIds,
     mode: opts.mode,
@@ -73,20 +87,20 @@ export function feedFor(userId: string, opts: { mode: RecommendationMode; offerI
 }
 
 /**
- * Simulated counterpart: someone "likes" a trade when the bottle they'd
- * receive scores at least this well for them. In production their swipe
- * arrives from their own feed.
+ * Simulated counterpart: someone "likes" a trade when its Trade Compatibility
+ * Score for them is at least this high (about the top 30% of proposals in
+ * every mode). In production their swipe arrives from their own feed.
  */
-export const COUNTERPART_YES_THRESHOLD = 0.4;
+export const COUNTERPART_YES_THRESHOLD = 0.6;
 
 /**
  * Hinge-style "Liked you": collectors who'd swipe yes on trading their
  * bottle for one of yours, best for them first. One card per bottle they offer.
  */
 export function incomingLikesFor(userId: string, opts: { mode: RecommendationMode }) {
-  return findTrades({ plugin, catalog, comps, itemsByUser: data.itemsByUser, viewerId: userId, mode: opts.mode, limit: 500 })
-    .filter((p) => p.them.receivesScores.recommendation >= COUNTERPART_YES_THRESHOLD)
-    .sort((a, b) => b.them.receivesScores.recommendation - a.them.receivesScores.recommendation)
+  return findTrades({ plugin, catalog, comps, itemsByUser: inventory, viewerId: userId, mode: opts.mode, limit: 500 })
+    .filter((p) => p.them.compatibility.score >= COUNTERPART_YES_THRESHOLD)
+    .sort((a, b) => b.them.compatibility.score - a.them.compatibility.score)
     // At most 2 cards per collector, so the list shows people, not one heavy lister.
     .filter(((seen) => (p: { them: { userId: string } }) => {
       const n = seen.get(p.them.userId) ?? 0;
@@ -114,7 +128,7 @@ export function compareEntries(a: CatalogEntry, b: CatalogEntry) {
 /** Who on the platform has this item available to trade? */
 export function availableFrom(catalogId: string, exceptUser?: string) {
   const out: { userId: string; item: OwnedItem }[] = [];
-  for (const [userId, items] of data.itemsByUser) {
+  for (const [userId, items] of inventory) {
     if (userId === exceptUser) continue;
     for (const item of items) if (item.catalogId === catalogId && item.availability !== "keep") out.push({ userId, item });
   }

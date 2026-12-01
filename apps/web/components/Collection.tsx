@@ -3,23 +3,23 @@
 import { readDistribution, type DistributionFeature, type WeightedSetFeature } from "@qzips/core";
 import Link from "next/link";
 import { useMemo } from "react";
-import { itemSubtitle, labelFor, plugin } from "@/lib/category";
+import { labelFor, plugin } from "@/lib/category";
 import { availableFrom, discoverFor, profileOf, resolvedItemsOf, userName, valuationOf } from "@/lib/engine";
 import { useStore } from "@/lib/store";
 import { AccordRadar } from "./viz/AccordRadar";
 import { ScentMap } from "./viz/ScentMap";
 import { SeasonWheel } from "./viz/SeasonWheel";
+import { ShelfEditor } from "./ShelfEditor";
 
 const radarSpec = plugin.features.find((f) => f.key === plugin.viz.radarFeature) as WeightedSetFeature;
 const wheelSpec = plugin.features.find((f) => f.key === plugin.viz.wheelFeatures[0]) as DistributionFeature;
-const STATUS_LABEL = { "want-to-trade": "Want to trade", "open-to-trade": "Open to trade", keep: "Keeping" } as const;
 
 export function Collection() {
-  const { viewerId } = useStore();
-  const items = useMemo(() => resolvedItemsOf(viewerId), [viewerId]);
-  const profile = useMemo(() => profileOf(viewerId), [viewerId]);
+  const { viewerId, inventoryVersion } = useStore();
+  const items = useMemo(() => resolvedItemsOf(viewerId), [viewerId, inventoryVersion]);
+  const profile = useMemo(() => profileOf(viewerId), [viewerId, inventoryVersion]);
   // "Round out your shelf" is the Balanced goal: keep fit, add diversity.
-  const recs = useMemo(() => discoverFor(viewerId, "balanced", 5), [viewerId]);
+  const recs = useMemo(() => discoverFor(viewerId, "balanced", 5), [viewerId, inventoryVersion]);
   const vals = items.map((r) => valuationOf(r.item));
   const total = vals.reduce((a, v) => ({ est: a.est + v.estimate, lo: a.lo + v.low, hi: a.hi + v.high }), { est: 0, lo: 0, hi: 0 });
   const gaps = [
@@ -89,29 +89,7 @@ export function Collection() {
         </section>
       </div>
 
-      <section className="card">
-        <div className="card-title"><h3>Your {plugin.viz.itemNounPlural}</h3><span className="subtle">Values: resale comps × fill, with margin of error</span></div>
-        <div style={{ overflowX: "auto" }}>
-          <table className="data">
-            <thead><tr><th>{plugin.viz.itemNoun}</th><th>Fill</th><th>Love it</th><th>Estimated value</th><th>Your price</th><th>Status</th></tr></thead>
-            <tbody>
-              {items.map((r, i) => {
-                const v = vals[i]!;
-                return (
-                  <tr key={r.item.id}>
-                    <td><b>{r.entry.name}</b><div className="subtle">{r.entry.brand} · {itemSubtitle(r.entry.meta)}</div></td>
-                    <td className="tabular">{Math.round(r.item.fill * 100)}% of {r.item.size} {plugin.valuation.unit}</td>
-                    <td aria-label={`${r.item.rating ?? 3} of 5`}>{"★".repeat(r.item.rating ?? 3)}<span className="subtle">{"★".repeat(5 - (r.item.rating ?? 3))}</span></td>
-                    <td className="tabular">${Math.round(v.estimate)} <span className="subtle">(${Math.round(v.low)}–${Math.round(v.high)}, {v.basis === "comps" ? `${v.compCount} comps` : "retail-based"})</span></td>
-                    <td className="tabular">{v.ownerPrice ? <>${v.ownerPrice.value} <span className="subtle">{v.ownerPrice.position === "within" ? "in range" : v.ownerPrice.position}</span></> : <span className="subtle">—</span>}</td>
-                    <td><span className={`pill ${r.item.availability === "want-to-trade" ? "want" : r.item.availability === "open-to-trade" ? "open" : ""}`}>{STATUS_LABEL[r.item.availability]}</span></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <ShelfEditor items={items} vals={vals} />
     </div>
   );
 }

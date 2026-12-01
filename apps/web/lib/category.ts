@@ -7,10 +7,18 @@ import {
   ACCORD_LABELS,
   fragrancePlugin,
   loadSeed,
+  toCollectionRow,
+  toOwnedItem,
+  type CollectionRow,
 } from "@qzips/category-fragrance";
 
 export const plugin = fragrancePlugin;
 export const loadData = loadSeed;
+
+/** Saved inventory rows <-> core items (the DB table is the category's own). */
+export type InventoryRow = CollectionRow;
+export const rowToItem = toOwnedItem;
+export const itemToRow = toCollectionRow;
 
 const CATEGORY_LABELS: Record<string, Record<string, string>> = {
   accords: ACCORD_LABELS,

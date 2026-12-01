@@ -67,9 +67,9 @@ export interface CollectionRow {
   user_valuation: number | null;
   trade_status: TradeStatus;
   /**
-   * PROPOSED column (not in collection.csv yet): how much the owner likes the
-   * bottle, 1..5. The taste profile needs it. When null, the adapter infers
-   * it from trade_status (see inferRating).
+   * How much the owner likes the bottle, 1..5. Drives the Preference Score.
+   * Blank in the seed CSV until the team fills it in; when null, the adapter
+   * infers it from trade_status (see INFERRED_RATING). Editable in the app.
    */
   user_rating?: number | null;
 }
