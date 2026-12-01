@@ -9,12 +9,12 @@ import { TradeCard } from "./TradeCard";
 import { TradeInsight } from "./TradeInsight";
 
 export function Discover() {
-  const { viewerId, mode, setMode, offerIds, toggleOffer, clearOffer, swiped, swipe, undo } = useStore();
+  const { viewerId, mode, setMode, offerIds, toggleOffer, clearOffer, swiped, swipe, undo, canUndo, inventoryVersion } = useStore();
   const [toast, setToast] = useState<string | null>(null);
-  const mine = useMemo(() => resolvedItemsOf(viewerId), [viewerId]);
+  const mine = useMemo(() => resolvedItemsOf(viewerId), [viewerId, inventoryVersion]);
   const tradeable = mine.filter((r) => r.item.availability !== "keep");
 
-  const feed = useMemo(() => feedFor(viewerId, { mode, offerIds }), [viewerId, mode, offerIds]);
+  const feed = useMemo(() => feedFor(viewerId, { mode, offerIds }), [viewerId, mode, offerIds, inventoryVersion]);
   const queue = feed.filter((p) => !swiped.has(p.key));
   const current = queue[0];
 
@@ -83,7 +83,7 @@ export function Discover() {
             <TradeCard key={current.key} proposal={current} viewerId={viewerId} onDecide={decide} />
             <div className="row" style={{ justifyContent: "space-between" }}>
               <span className="subtle">{queue.length - 1} more proposals</span>
-              <button className="btn" onClick={undo} disabled={swiped.size === 0}>↶ Undo</button>
+              <button className="btn" onClick={undo} disabled={!canUndo}>↶ Undo</button>
             </div>
           </div>
           <TradeInsight proposal={current} viewerId={viewerId} />
@@ -92,7 +92,7 @@ export function Discover() {
         <section className="card empty">
           <h2>You're all caught up</h2>
           <p className="muted">Try another mode, offer different {plugin.viz.itemNounPlural}, or undo a pass.</p>
-          <button className="btn" onClick={undo} disabled={swiped.size === 0}>↶ Undo last</button>
+          <button className="btn" onClick={undo} disabled={!canUndo}>↶ Undo last</button>
         </section>
       )}
       {toast && <div className="toast" role="status">{toast}</div>}

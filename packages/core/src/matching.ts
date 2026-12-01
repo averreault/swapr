@@ -1,5 +1,12 @@
 import { clamp01 } from "./features";
-import { scoreCandidate, type CandidateScores, type RecommendationMode, type ResolvedItem } from "./profile";
+import {
+  compatibilityScore,
+  scoreCandidate,
+  type CandidateScores,
+  type Compatibility,
+  type RecommendationMode,
+  type ResolvedItem,
+} from "./profile";
 import type { CatalogEntry, CategoryPlugin, OwnedItem, PriceComp } from "./types";
 import { valueItem, type Valuation } from "./valuation";
 
@@ -10,6 +17,11 @@ export interface TradeSide {
   givesValue: Valuation;
   /** How good the item they *receive* is for them. */
   receivesScores: CandidateScores;
+  /**
+   * Trade Compatibility Score for this side: weighted Preference, Value and
+   * Discovery, with the weights set by the mode.
+   */
+  compatibility: Compatibility;
 }
 
 export interface TradeProposal {
@@ -25,7 +37,12 @@ export interface TradeProposal {
    * me). Zero when values are within each other's margin of error.
    */
   suggestedCash: number;
-  /** Two-sided score used to rank the feed. */
+  /** Recommendation mode the scores were computed in. */
+  mode: RecommendationMode;
+  /**
+   * Two-sided score used to rank the feed: the harmonic mean of both sides'
+   * Trade Compatibility Scores, nudged by trade willingness (want vs. open).
+   */
   mutualScore: number;
 }
 
@@ -122,20 +139,22 @@ export function findTrades(input: MatchInput): TradeProposal[] {
         const tolerance = Math.max(myVal.estimate * myVal.margin, theirVal.estimate * theirVal.margin) * 0.5;
         const suggestedCash = Math.abs(gap) <= tolerance ? 0 : Math.round(gap / 5) * 5;
 
+        const mode = input.mode ?? "balanced";
+        // Value Score = fairness: 1 when both bottles are worth the same.
+        const myCompat = compatibilityScore(forMe, fairness, mode);
+        const theirCompat = compatibilityScore(forThemAdj, fairness, mode);
         const willingness =
           AVAILABILITY_BOOST[mine.item.availability] * AVAILABILITY_BOOST[theirs.item.availability];
-        // Cash can bridge value gaps, so fairness only dampens, never vetoes.
-        const mutualScore =
-          harmonic(forMe.recommendation, forThemAdj.recommendation) *
-          (0.8 + 0.2 * fairness) *
-          (0.7 + 0.3 * willingness);
+        // Harmonic mean: a trade only ranks high when it's good for BOTH sides.
+        const mutualScore = harmonic(myCompat.score, theirCompat.score) * (0.85 + 0.15 * willingness);
 
         const proposal: TradeProposal = {
           key: proposalKey(mine.item.id, theirs.item.id),
-          me: { userId: viewerId, gives: mine, givesValue: myVal, receivesScores: forMe },
-          them: { userId: otherId, gives: theirs, givesValue: theirVal, receivesScores: forThemAdj },
+          me: { userId: viewerId, gives: mine, givesValue: myVal, receivesScores: forMe, compatibility: myCompat },
+          them: { userId: otherId, gives: theirs, givesValue: theirVal, receivesScores: forThemAdj, compatibility: theirCompat },
           fairness,
           suggestedCash,
+          mode,
           mutualScore,
         };
         all.push(proposal);
@@ -179,6 +198,12 @@ export interface SwipeRecord {
   proposalKey: string;
   decision: SwipeDecision;
   at: string;
+  /** Mode the proposal was shown in, and its scores then (for learning later). */
+  mode?: RecommendationMode;
+  compatibility?: number;
+  mutualScore?: number;
+  /** True for the demo's simulated counterpart, not a real person's swipe. */
+  simulated?: boolean;
 }
 
 export interface SwipeRepository {
@@ -198,6 +223,56 @@ export class InMemorySwipeRepository implements SwipeRepository {
   forProposal(key: string) {
     return [...this.rows.values()].filter((r) => r.proposalKey === key);
   }
+  remove(userId: string, key: string) {
+    this.rows.delete(`${userId}|${key}`);
+  }
+  all() {
+    return [...this.rows.values()];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Trade Success Probability (the strategy's key metric)
+// ---------------------------------------------------------------------------
+
+export interface SuccessFunnel {
+  /** Proposals a real user decided on (swiped yes or no). */
+  decided: number;
+  /** Of those, the ones the user said yes to. */
+  liked: number;
+  /** Proposals where both sides said yes (a match). */
+  matched: number;
+  /** Matches that reached an agreed deal. */
+  agreed: number;
+  /** Trades completed end to end. */
+  completed: number;
+  /** matched / decided: the share of shown trades both users accept. */
+  successRate: number;
+}
+
+/**
+ * Trade Success Probability, measured: a successful recommendation is a trade
+ * both users accept. Counts are per proposal (a pair of items), so each trade
+ * counts once no matter how many people swiped on it.
+ */
+export function successFunnel(
+  swipes: readonly SwipeRecord[],
+  trades: readonly { proposalKey: string; state: string; history: readonly { state: string }[] }[],
+): SuccessFunnel {
+  const real = swipes.filter((s) => !s.simulated);
+  const decidedKeys = new Set(real.map((s) => s.proposalKey));
+  const likedKeys = new Set(real.filter((s) => s.decision === "yes").map((s) => s.proposalKey));
+  const tradeKeys = trades.filter((t) => decidedKeys.has(t.proposalKey));
+  const reached = (t: (typeof trades)[number], s: string) => t.state === s || t.history.some((h) => h.state === s);
+  const matched = tradeKeys.length;
+  return {
+    decided: decidedKeys.size,
+    liked: likedKeys.size,
+    matched,
+    agreed: tradeKeys.filter((t) => reached(t, "agreed")).length,
+    completed: tradeKeys.filter((t) => reached(t, "completed")).length,
+    successRate: decidedKeys.size ? matched / decidedKeys.size : 0,
+  };
 }
 
 /** Returns true when both parties have said yes to the same pair of items. */

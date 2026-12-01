@@ -11,6 +11,7 @@
   "dependencies": {
     "@qzips/category-fragrance": "*",
     "@qzips/core": "*",
+    "@supabase/supabase-js": "2.120.0",
     "next": "15.5.29",
     "react": "19.1.10",
     "react-dom": "19.1.10"

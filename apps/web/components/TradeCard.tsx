@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { itemSubtitle, labelFor, plugin } from "@/lib/category";
 import { catalog, userName } from "@/lib/engine";
 import { BottleArt } from "./BottleArt";
-import { BottleGauge, NoteDiff, scoreChips, Swatch, topTags, ValueScale } from "./TradeParts";
+import { BottleGauge, CompatibilityBreakdown, NoteDiff, scoreChips, Swatch, topTags, ValueScale } from "./TradeParts";
 
 interface Props {
   proposal: TradeProposal;
@@ -74,17 +74,10 @@ export function TradeCard({ proposal: p, viewerId, onDecide }: Props) {
         </div>
 
         {(() => {
-          const { lead, rest } = scoreChips(p);
+          const { rest } = scoreChips(p);
           return (
             <>
-              <div className="lead-scores" style={{ gridTemplateColumns: `repeat(${lead.length}, 1fr)` }}>
-                {lead.map((c) => (
-                  <div className="lead-score" key={c.key} title={c.hint}>
-                    <b className="tabular">{c.value}<small>%</small></b>
-                    <span>{c.label}</span>
-                  </div>
-                ))}
-              </div>
+              <CompatibilityBreakdown p={p} />
               <div className="scores" style={{ gridTemplateColumns: `repeat(${rest.length}, 1fr)` }}>
                 {rest.map((c) => (
                   <div className="score" key={c.key} title={c.hint}>

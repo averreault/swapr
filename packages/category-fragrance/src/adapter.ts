@@ -62,9 +62,10 @@ export function toCatalogEntry(f: FragranceRow, brand: BrandRow | undefined, war
 const STATUS = { want: "want-to-trade", open: "open-to-trade", not_available: "keep" } as const;
 
 /**
- * Stand-in until collection.user_rating exists: keeping a bottle suggests you
- * like it; wanting to trade it away suggests you're bored of it (the plan's
- * own definition of "want").
+ * Fallback while a bottle has no user_rating yet (the column exists but the
+ * team data hasn't filled it in): keeping a bottle suggests you like it;
+ * wanting to trade it away suggests you're bored of it (the plan's own
+ * definition of "want"). Ratings set in the app replace this.
  */
 export const INFERRED_RATING = { not_available: 4, open: 3, want: 2 } as const;
 
@@ -79,6 +80,22 @@ export function toOwnedItem(c: CollectionRow): OwnedItem {
     rating: r && r >= 1 && r <= 5 ? (Math.round(r) as OwnedItem["rating"]) : undefined,
     availability: STATUS[c.trade_status],
     ownerPrice: c.user_valuation ?? undefined,
+  };
+}
+
+const STATUS_ROW = { "want-to-trade": "want", "open-to-trade": "open", keep: "not_available" } as const;
+
+/** core OwnedItem -> collection row (for saving edits made in the app). */
+export function toCollectionRow(item: OwnedItem): CollectionRow {
+  return {
+    bottle_id: item.id,
+    user_id: item.ownerId,
+    fragrance_id: item.catalogId,
+    bottle_size: Math.round(item.size),
+    fill_level: Math.round(item.fill * 100),
+    user_valuation: item.ownerPrice ?? null,
+    trade_status: STATUS_ROW[item.availability],
+    user_rating: item.rating ?? null,
   };
 }
 

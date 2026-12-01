@@ -1,0 +1,173 @@
+/**
+ * Where the app saves what people do: bottle edits, swipes and trades.
+ *
+ * - "supabase": the server has Supabase keys, so everything goes through the
+ *   Next.js API routes in app/api/* to Postgres. Shared by everyone using the app.
+ * - "browser": no keys configured. Saved in this browser's localStorage so the
+ *   demo still remembers things across reloads. Nobody else sees it.
+ *
+ * The store only talks to the `Backend` interface, so it doesn't care which.
+ */
+import type { SwipeRecord, Trade, TradeProposal } from "@qzips/core";
+import type { InventoryRow } from "./category";
+
+export interface StoredSwipe extends SwipeRecord {
+  /** Kept for "yes" swipes so pending likes can be shown after a reload. */
+  proposal?: TradeProposal;
+}
+
+export interface StoredTrade {
+  trade: Trade;
+  proposal: TradeProposal;
+}
+
+export interface SavedState {
+  /** null = nothing saved yet, use the seed collection. */
+  inventory: InventoryRow[] | null;
+  swipes: StoredSwipe[];
+  trades: StoredTrade[];
+}
+
+export interface Backend {
+  kind: "supabase" | "browser";
+  load(): Promise<SavedState>;
+  /** Insert or update a bottle. A row without bottle_id gets a new one. */
+  saveBottle(row: Omit<InventoryRow, "bottle_id"> & { bottle_id?: string }): Promise<InventoryRow>;
+  deleteBottle(bottleId: string): Promise<void>;
+  saveSwipe(s: StoredSwipe): Promise<void>;
+  deleteSwipe(userId: string, proposalKey: string): Promise<void>;
+  saveTrade(t: StoredTrade): Promise<void>;
+  /** Browser only: forget everything saved locally. */
+  reset?(): Promise<void>;
+}
+
+// ---------------------------------------------------------------------------
+// Browser (localStorage)
+// ---------------------------------------------------------------------------
+
+const KEY = "swapr:v1";
+
+function readLocal(): SavedState {
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    if (raw) {
+      const s = JSON.parse(raw) as Partial<SavedState>;
+      return { inventory: s.inventory ?? null, swipes: s.swipes ?? [], trades: s.trades ?? [] };
+    }
+  } catch {
+    // Private window or blocked storage: start fresh.
+  }
+  return { inventory: null, swipes: [], trades: [] };
+}
+
+function writeLocal(s: SavedState) {
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(s));
+  } catch {
+    // Storage full or blocked: keep working in memory.
+  }
+}
+
+export function browserBackend(seedRows: readonly InventoryRow[]): Backend {
+  const update = (f: (s: SavedState) => SavedState) => writeLocal(f(readLocal()));
+  return {
+    kind: "browser",
+    async load() {
+      return readLocal();
+    },
+    async saveBottle(row) {
+      let saved!: InventoryRow;
+      update((s) => {
+        const inv = s.inventory ?? [...seedRows];
+        const id =
+          row.bottle_id ?? String(inv.reduce((m, r) => Math.max(m, Number(r.bottle_id) || 0), 0) + 1);
+        saved = { ...row, bottle_id: id };
+        const i = inv.findIndex((r) => r.bottle_id === id);
+        return { ...s, inventory: i >= 0 ? inv.map((r, j) => (j === i ? saved : r)) : [...inv, saved] };
+      });
+      return saved;
+    },
+    async deleteBottle(id) {
+      update((s) => ({ ...s, inventory: (s.inventory ?? [...seedRows]).filter((r) => r.bottle_id !== id) }));
+    },
+    async saveSwipe(sw) {
+      update((s) => ({
+        ...s,
+        swipes: [...s.swipes.filter((x) => !(x.userId === sw.userId && x.proposalKey === sw.proposalKey)), sw],
+      }));
+    },
+    async deleteSwipe(userId, key) {
+      update((s) => ({ ...s, swipes: s.swipes.filter((x) => !(x.userId === userId && x.proposalKey === key)) }));
+    },
+    async saveTrade(t) {
+      update((s) => ({ ...s, trades: [t, ...s.trades.filter((x) => x.trade.id !== t.trade.id)] }));
+    },
+    async reset() {
+      try {
+        window.localStorage.removeItem(KEY);
+      } catch {
+        // ignore
+      }
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Supabase (through the Next.js API routes)
+// ---------------------------------------------------------------------------
+
+async function call<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    ...init,
+    headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
+  });
+  if (!res.ok) throw new Error(`${init?.method ?? "GET"} ${path} failed: ${res.status} ${await res.text()}`);
+  return (await res.json()) as T;
+}
+
+function apiBackend(): Backend {
+  return {
+    kind: "supabase",
+    async load() {
+      const s = await call<SavedState & { configured: true }>("/api/state");
+      return { inventory: s.inventory, swipes: s.swipes, trades: s.trades };
+    },
+    async saveBottle(row) {
+      return call<InventoryRow>("/api/bottles", { method: "POST", body: JSON.stringify(row) });
+    },
+    async deleteBottle(id) {
+      await call(`/api/bottles?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    },
+    async saveSwipe(s) {
+      await call("/api/swipes", { method: "POST", body: JSON.stringify(s) });
+    },
+    async deleteSwipe(userId, key) {
+      await call(`/api/swipes?user=${encodeURIComponent(userId)}&key=${encodeURIComponent(key)}`, { method: "DELETE" });
+    },
+    async saveTrade(t) {
+      await call("/api/trades", { method: "POST", body: JSON.stringify(t) });
+    },
+  };
+}
+
+/**
+ * Picks the backend: Supabase when the server says it's configured, else the
+ * browser. Also returns the first load so the store doesn't fetch twice.
+ */
+export async function connect(seedRows: readonly InventoryRow[]): Promise<{ backend: Backend; state: SavedState }> {
+  try {
+    const res = await fetch("/api/state");
+    if (res.ok) {
+      const body = (await res.json()) as { configured: boolean } & Partial<SavedState>;
+      if (body.configured)
+        return {
+          backend: apiBackend(),
+          state: { inventory: body.inventory ?? null, swipes: body.swipes ?? [], trades: body.trades ?? [] },
+        };
+    }
+  } catch {
+    // No API (e.g. static export) or offline: fall back to the browser.
+  }
+  const backend = browserBackend(seedRows);
+  return { backend, state: await backend.load() };
+}

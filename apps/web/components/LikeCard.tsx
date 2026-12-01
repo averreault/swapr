@@ -65,7 +65,7 @@ export function LikeCard({ proposal: p, viewerId, direction, actions }: Props) {
               <span className="muted" style={{ fontSize: 13 }}>
                 {direction === "incoming" ? "Wants" : "For"} your <b style={{ color: "var(--ink)" }}>{p.me.gives.entry.name}</b>
               </span>
-              <span className="pill open tabular">{lead[0]!.value}% {lead[0]!.key === "similarity" ? "similar" : "new for you"}</span>
+              <span className="pill open tabular">{lead[0]!.value}% compatible</span>
             </div>
             <div className="note-chips" style={{ marginTop: 12 }}>
               {topTags(incoming.entry).map((t) => (

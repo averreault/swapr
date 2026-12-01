@@ -1,9 +1,10 @@
 "use client";
 
-import { commission, type TradeEvent, type TradeState } from "@qzips/core";
+import { commission, RECOMMENDATION_MODES, type SuccessFunnel, type TradeEvent, type TradeState } from "@qzips/core";
 import Link from "next/link";
-import { useState } from "react";
-import { plugin } from "@/lib/category";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { MODE_COPY, plugin } from "@/lib/category";
 import { userName } from "@/lib/engine";
 import { useStore, type MatchRecord } from "@/lib/store";
 
@@ -17,45 +18,185 @@ const LABEL: Record<TradeState, string> = {
   settling: "Settle",
   completed: "Done",
   disputed: "Dispute",
-  "no-deal": "No deal → sell",
+  "no-deal": "No deal",
   cancelled: "Cancelled",
 };
 
+const money = (v: number) => `$${Math.round(Math.abs(v))}`;
+const round5 = (v: number) => Math.round(v / 5) * 5;
+
 /**
- * Demo console for the trade lifecycle. Buttons fire the same events the
- * real services would (carrier webhook, inspection screen, escrow).
+ * The trade lifecycle. Your own moves (offer, counter, accept, decline) are
+ * real buttons; the other collector's replies and the carrier, hub and escrow
+ * steps are simulated with buttons that fire the same events the real
+ * services would.
  */
 export function Trades() {
   const { matches, viewerId } = useStore();
   const mineOnly = matches.filter((m) => m.trade.partyA === viewerId || m.trade.partyB === viewerId);
-  if (!mineOnly.length)
-    return (
-      <section className="card empty">
-        <h2>No matches yet</h2>
-        <p className="muted">Swipe right on a proposal in <Link href="/">Discover</Link>. When the other collector says yes too, the trade shows up here.</p>
-      </section>
-    );
-  return <div className="stack">{mineOnly.map((m) => <TradeRow key={m.trade.id} m={m} />)}</div>;
+  return (
+    <div className="stack">
+      <SuccessCard />
+      {mineOnly.length ? (
+        mineOnly.map((m) => <TradeRow key={m.trade.id} m={m} />)
+      ) : (
+        <section className="card empty">
+          <h2>No matches yet</h2>
+          <p className="muted">Swipe right on a proposal in <Link href="/">Discover</Link>. When the other collector says yes too, the trade shows up here.</p>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** Trade Success Probability: of the trades people decided on, how many did both sides accept? */
+function SuccessCard() {
+  const { funnel, funnelByMode, storage, resetLocal } = useStore();
+  const pct = (f: SuccessFunnel) => (f.decided ? `${Math.round(f.successRate * 100)}%` : "—");
+  const steps: { label: string; value: number; hint: string }[] = [
+    { label: "Decided", value: funnel.decided, hint: "Proposals someone swiped yes or no on" },
+    { label: "Liked", value: funnel.liked, hint: "Of those, swiped yes" },
+    { label: "Both said yes", value: funnel.matched, hint: "Matches: both collectors accepted the proposal" },
+    { label: "Agreed", value: funnel.agreed, hint: "Negotiation reached a deal" },
+    { label: "Completed", value: funnel.completed, hint: "Verified, shipped and settled" },
+  ];
+  return (
+    <section className="card">
+      <div className="card-title">
+        <div>
+          <div className="eyebrow">Key metric</div>
+          <h3>Trade success: {pct(funnel)} of decided proposals matched</h3>
+        </div>
+        <span className="subtle">
+          {storage === "supabase" ? "Saved to Supabase · all users" : storage === "browser" ? "Saved in this browser · all demo users" : "Loading…"}
+          {resetLocal && (
+            <>
+              {" · "}
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  if (window.confirm("Clear all swipes, trades and shelf edits saved in this browser?")) resetLocal();
+                }}
+              >
+                Reset demo data
+              </button>
+            </>
+          )}
+        </span>
+      </div>
+      <div className="funnel">
+        {steps.map((s) => (
+          <div className="score" key={s.label} title={s.hint}>
+            <b className="tabular">{s.value}</b>
+            <span>{s.label}</span>
+          </div>
+        ))}
+      </div>
+      <table className="data" style={{ marginTop: 12 }}>
+        <thead><tr><th>Mode</th><th>Decided</th><th>Both said yes</th><th>Success rate</th><th>Completed</th></tr></thead>
+        <tbody>
+          {RECOMMENDATION_MODES.map((m) => {
+            const f = funnelByMode[m];
+            return (
+              <tr key={m}>
+                <td>{MODE_COPY[m].label}</td>
+                <td className="tabular">{f.decided}</td>
+                <td className="tabular">{f.matched}</td>
+                <td className="tabular">{pct(f)}</td>
+                <td className="tabular">{f.completed}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="subtle" style={{ marginBottom: 0 }}>
+        A successful recommendation is a trade both users accept. Every swipe is saved with its mode and score, so these
+        outcomes can later be used to tune the matching weights.
+      </p>
+    </section>
+  );
+}
+
+/** Cash amount + direction, from the viewer's point of view (positive = I pay). */
+function CashInput({ value, onChange, otherName }: { value: number; onChange: (v: number) => void; otherName: string }) {
+  const dir = value === 0 ? "even" : value > 0 ? "i-pay" : "they-pay";
+  const amount = Math.abs(value);
+  const set = (d: string, a: number) => onChange(d === "even" ? 0 : d === "i-pay" ? a : -a);
+  return (
+    <span className="row" style={{ gap: 6 }}>
+      <select className="input" aria-label="Who adds cash" value={dir} onChange={(e) => set(e.target.value, amount || 5)}>
+        <option value="even">Even swap</option>
+        <option value="i-pay">I add cash</option>
+        <option value="they-pay">{otherName} adds cash</option>
+      </select>
+      {dir !== "even" && (
+        <label className="row" style={{ gap: 2 }}>
+          $
+          <input
+            className="input input-sm"
+            inputMode="numeric"
+            aria-label="Cash amount"
+            value={amount}
+            onChange={(e) => {
+              const n = Math.max(0, Math.round(Number(e.target.value.replace(/[^0-9.]/g, "")) || 0));
+              set(dir, n);
+            }}
+          />
+        </label>
+      )}
+    </span>
+  );
 }
 
 function TradeRow({ m }: { m: MatchRecord }) {
-  const { advance } = useStore();
+  const { advance, viewerId, setOffer } = useStore();
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const { trade, proposal: p } = m;
+
+  // The proposal is stored from party A's side; flip it if the viewer is B.
+  const meIsA = trade.partyA === viewerId;
+  const mine = meIsA ? p.me : p.them;
+  const theirs = meIsA ? p.them : p.me;
+  const other = meIsA ? trade.partyB : trade.partyA;
+  const otherName = userName(other);
+  const toViewer = (cashAtoB: number) => (meIsA ? cashAtoB : -cashAtoB); // + = viewer pays
+  const toAtoB = (viewerCash: number) => (meIsA ? viewerCash : -viewerCash);
+  const suggested = toViewer(p.suggestedCash);
+  const offerCash = trade.offer ? toViewer(trade.offer.cash) : null;
+  const offerByMe = trade.offer?.by === viewerId;
+
+  const [draft, setDraft] = useState<number>(offerCash ?? suggested);
+  // A new offer or counter resets the input to it.
+  useEffect(() => setDraft(offerCash ?? suggested), [offerCash, suggested]);
   const fire = (e: TradeEvent) => setError(advance(trade.id, e));
-  const other = p.them.userId;
+
   const offPath = !HAPPY_PATH.includes(trade.state);
   const idx = HAPPY_PATH.indexOf(trade.state);
-  const fee = commission(Math.max(p.me.givesValue.estimate, p.them.givesValue.estimate), plugin.commission);
+  const fee = commission(Math.max(mine.givesValue.estimate, theirs.givesValue.estimate), plugin.commission);
+  const describe = (viewerCash: number, them = otherName) =>
+    viewerCash === 0 ? "even swap" : viewerCash > 0 ? `you add ${money(viewerCash)}` : `${them} ${them === "they" ? "add" : "adds"} ${money(viewerCash)}`;
 
-  const actions: { label: string; event: TradeEvent; primary?: boolean }[] = (() => {
+  // Simulated reply: they accept anything at least as good for them as the
+  // value-balancing amount (within $5); otherwise they meet you halfway.
+  const likelyAccept = offerCash !== null && offerCash >= suggested - 5;
+  const counter = offerCash === null ? suggested : Math.max(offerCash + 5, round5((offerCash + suggested) / 2));
+
+  const backToMatching = () => {
+    setOffer([mine.gives.item.id]);
+    router.push("/");
+  };
+
+  const negotiating = trade.state === "matched" || trade.state === "negotiating";
+
+  const simActions: { label: string; event: TradeEvent; primary?: boolean }[] = (() => {
     switch (trade.state) {
-      case "matched":
-        return [{ label: `Offer ${p.suggestedCash === 0 ? "straight swap" : p.suggestedCash > 0 ? `swap + $${p.suggestedCash}` : `swap, they add $${-p.suggestedCash}`}`, event: { type: "OFFER", by: trade.partyA, cash: p.suggestedCash }, primary: true }];
       case "negotiating":
+        if (!offerByMe) return [];
         return [
-          { label: `${userName(other)} accepts`, event: { type: "ACCEPT", by: other }, primary: true },
-          { label: `${userName(other)} declines`, event: { type: "DECLINE", by: other } },
+          { label: `${otherName} accepts`, event: { type: "ACCEPT", by: other }, primary: likelyAccept },
+          ...(likelyAccept ? [] : [{ label: `${otherName} counters: ${describe(counter, "they")}`, event: { type: "OFFER", by: other, cash: toAtoB(counter) } as TradeEvent, primary: true }]),
+          { label: `${otherName} declines`, event: { type: "DECLINE", by: other } },
         ];
       case "agreed":
         return [{ label: "Create shipping labels", event: { type: "LABELS_CREATED" }, primary: true }];
@@ -82,10 +223,10 @@ function TradeRow({ m }: { m: MatchRecord }) {
     <section className="card">
       <div className="card-title">
         <div>
-          <div className="eyebrow">With {userName(other)}</div>
-          <h3>Your {p.me.gives.entry.name} ⇄ their {p.them.gives.entry.name}</h3>
+          <div className="eyebrow">With {otherName}</div>
+          <h3>Your {mine.gives.entry.name} ⇄ their {theirs.gives.entry.name}</h3>
         </div>
-        <span className="subtle tabular">Fee ${Math.round(fee)} each · {trade.offer ? (trade.offer.cash === 0 ? "even swap" : `cash $${Math.abs(trade.offer.cash)}`) : "no offer yet"}</span>
+        <span className="subtle tabular">Fee ${Math.round(fee)} each · {offerCash === null ? "no offer yet" : describe(offerCash)}</span>
       </div>
       <div className="steps" aria-label="Trade progress">
         {HAPPY_PATH.map((s, i) => (
@@ -96,13 +237,57 @@ function TradeRow({ m }: { m: MatchRecord }) {
         ))}
         {offPath && <><span className="step-arrow">⤷</span><span className={`step ${trade.state === "cancelled" ? "current" : "fail"}`}>{LABEL[trade.state]}</span></>}
       </div>
-      {trade.state === "no-deal" && <p className="muted">No deal. Your {p.me.gives.entry.name} can go to the selling marketplace instead.</p>}
-      {trade.state === "disputed" && <p className="muted">A bottle didn't match its listing (fill or authenticity). Nothing ships until this is resolved.</p>}
-      {actions.length > 0 && (
+
+      {negotiating && (
+        <div className="stack" style={{ gap: 10, marginTop: 12 }}>
+          <div className="subtle">
+            Suggested from the valuations: <b style={{ color: "var(--ink)" }}>{describe(suggested)}</b>
+            {" "}(you give ~{money(mine.givesValue.estimate)}, you get ~{money(theirs.givesValue.estimate)})
+          </div>
+          {trade.offer && (
+            <div className="banner">
+              {offerByMe ? <>Your offer: <b>{describe(offerCash!)}</b>. Waiting for {otherName}.</> : <><b>{otherName}</b>'s offer: <b>{describe(offerCash!)}</b>.</>}
+            </div>
+          )}
+          <div className="row">
+            {trade.offer && !offerByMe && (
+              <button className="btn btn-primary" onClick={() => fire({ type: "ACCEPT", by: viewerId })}>Accept {describe(offerCash!)}</button>
+            )}
+            <CashInput value={draft} onChange={setDraft} otherName={otherName} />
+            <button
+              className={`btn ${trade.offer && !offerByMe ? "" : "btn-primary"}`}
+              onClick={() => fire({ type: "OFFER", by: viewerId, cash: toAtoB(draft) })}
+              disabled={offerByMe && draft === offerCash}
+            >
+              {trade.offer ? (offerByMe ? "Change offer" : "Counter") : "Send offer"}
+            </button>
+            {trade.state === "negotiating" && (
+              <button className="btn btn-danger" onClick={() => fire({ type: "DECLINE", by: viewerId })}>Decline</button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {trade.state === "no-deal" && (
         <div className="row" style={{ marginTop: 12 }}>
-          {actions.map((a) => (
-            <button key={a.label} className={`btn ${a.primary ? "btn-primary" : ""}`} onClick={() => fire(a.event)}>{a.label}</button>
-          ))}
+          <span className="muted">No deal. Find another trade for your {mine.gives.entry.name}, or list it for sale instead.</span>
+          <button className="btn btn-primary" onClick={backToMatching}>Back to matching →</button>
+        </div>
+      )}
+      {trade.state === "disputed" && <p className="muted">A bottle didn't match its listing (fill or authenticity). Nothing ships until this is resolved.</p>}
+
+      {simActions.length > 0 && (
+        <div style={{ marginTop: 12 }}>
+          {trade.state === "negotiating" && (
+            <div className="subtle" style={{ marginBottom: 6 }}>
+              Simulate {otherName}'s reply ({likelyAccept ? "this offer is fair to them, so they'd likely accept" : "they'd likely ask for more"}):
+            </div>
+          )}
+          <div className="row">
+            {simActions.map((a) => (
+              <button key={a.label} className={`btn ${a.primary ? "btn-primary" : ""}`} onClick={() => fire(a.event)}>{a.label}</button>
+            ))}
+          </div>
         </div>
       )}
       {error && <p className="subtle" style={{ color: "var(--bad)" }}>{error}</p>}

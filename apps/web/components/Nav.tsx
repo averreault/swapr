@@ -16,12 +16,13 @@ const LINKS = [
 
 export function Nav() {
   const path = usePathname();
-  const { viewerId, setViewerId, matches, mode, swiped } = useStore();
+  const { viewerId, setViewerId, matches, mode, swiped, inventoryVersion, saveError } = useStore();
   const likeCount = useMemo(
     () => incomingLikesFor(viewerId, { mode }).filter((p) => !swiped.has(p.key)).length,
-    [viewerId, mode, swiped],
+    [viewerId, mode, swiped, inventoryVersion],
   );
   return (
+    <>
     <header className="topbar">
       <Link href="/" className="brand">Q<span>Zips</span></Link>
       <nav className="nav" aria-label="Main">
@@ -43,5 +44,7 @@ export function Nav() {
         </select>
       </label>
     </header>
+    {saveError && <div className="banner bad" role="alert" style={{ marginBottom: 16 }}>Couldn't save your last change: {saveError}</div>}
+    </>
   );
 }

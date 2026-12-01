@@ -2,7 +2,7 @@
 
 import { commission, readTags, readWeighted, type CatalogEntry, type TradeProposal, type Valuation } from "@qzips/core";
 import { labelFor, plugin } from "@/lib/category";
-import { resolvedItemsOf } from "@/lib/engine";
+import { resolvedItemsOf, userName } from "@/lib/engine";
 
 /** Decorative per-accord tints for the card header. Identity is carried by text, never by these. */
 export const TINT: Record<string, string> = {
@@ -128,17 +128,57 @@ export function NoteDiff({ viewerId, entry, excludeItemId }: { viewerId: string;
   );
 }
 
+const pct = (x: number) => Math.round(x * 100);
+
+const PARTS = [
+  { key: "preference", label: "Preference", hint: "How likely you are to enjoy it: your ratings, similar notes and seasons, and brands you like" },
+  { key: "value", label: "Value", hint: "How fair the trade is: both bottles valued from retail, resale comps, size, fill and the owners' prices" },
+  { key: "discovery", label: "Discovery", hint: "How much it adds: notes and a brand you don't own yet, and seasons your shelf is missing" },
+] as const;
+
 /**
- * Score chips. The mode decides which score leads: Familiar is about
- * similarity, Discovery about "something new you'll like", Balanced both.
+ * Trade Compatibility Score, broken down: each part's score and how much it
+ * counts in the current mode (Balanced = 40 / 35 / 25).
+ */
+export function CompatibilityBreakdown({ p, compact }: { p: TradeProposal; compact?: boolean }) {
+  const c = p.me.compatibility;
+  const them = p.them.compatibility;
+  return (
+    <div className="compat">
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+        <div className="lead-score" style={{ padding: 0, background: "none" }} title="Weighted Preference + Value + Discovery for you">
+          <b className="tabular">{pct(c.score)}<small>%</small></b>
+          <span>Trade compatibility</span>
+        </div>
+        <span className="subtle tabular" title={`${userName(p.them.userId)}'s compatibility score for receiving your bottle`}>
+          For {userName(p.them.userId)}: <b style={{ color: "var(--ink)" }}>{pct(them.score)}%</b>
+        </span>
+      </div>
+      {!compact && (
+        <div className="compat-parts">
+          {PARTS.map((part) => (
+            <div className="compat-part" key={part.key} title={part.hint}>
+              <span className="compat-label">{part.label}</span>
+              <div className="bar-track" aria-hidden><div className="bar-fill" style={{ width: `${pct(c[part.key])}%` }} /></div>
+              <span className="tabular compat-val">{pct(c[part.key])}</span>
+              <span className="subtle tabular compat-w">× {pct(c.weights[part.key])}%</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Secondary score chips under the compatibility breakdown. The headline is
+ * always the Trade Compatibility Score.
  */
 export function scoreChips(p: TradeProposal) {
   const s = p.me.receivesScores;
   const similarity = { key: "similarity", label: "Similarity", value: `${Math.round(s.similarity.overall * 100)}`, hint: "How close it is to your overall taste (all your bottles, weighted by how much you love them)" };
   const fresh = { key: "new", label: "Something new you'll like", value: `${Math.round(s.serendipity * 100)}`, hint: "Fits your taste without duplicating what you own" };
-  const match = { key: "match", label: "Match", value: `${Math.round(s.recommendation * 100)}`, hint: "Overall score for the selected mode" };
   const data = { key: "data", label: "Data", value: s.certaintyGrade, hint: "How much community data backs the notes and reviews (A–F)" };
-  const lead = s.mode === "familiar" ? [similarity] : s.mode === "discovery" ? [fresh] : [similarity, fresh];
-  const rest = [match, similarity, fresh, data].filter((c) => !lead.includes(c));
-  return { lead, rest };
+  const compat = { key: "compat", label: "Trade compatibility", value: `${pct(p.me.compatibility.score)}`, hint: "Weighted Preference + Value + Discovery for the selected mode" };
+  return { lead: [compat], rest: [similarity, fresh, data] };
 }

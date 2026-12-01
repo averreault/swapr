@@ -15,14 +15,14 @@ import { TradeInsight } from "./TradeInsight";
  * data. Matching opens a trade; passing removes the card.
  */
 export function Likes() {
-  const { viewerId, mode, swiped, swipe, sentLikes, matches } = useStore();
+  const { viewerId, mode, swiped, swipe, sentLikes, matches, inventoryVersion } = useStore();
   const [tab, setTab] = useState<"incoming" | "sent">("incoming");
   const [detail, setDetail] = useState<TradeProposal | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const detailRef = useRef<HTMLDivElement>(null);
 
   const matchedKeys = useMemo(() => new Set(matches.map((m) => m.proposal.key)), [matches]);
-  const incoming = useMemo(() => incomingLikesFor(viewerId, { mode }), [viewerId, mode]).filter(
+  const incoming = useMemo(() => incomingLikesFor(viewerId, { mode }), [viewerId, mode, inventoryVersion]).filter(
     (p) => !swiped.has(p.key) && !matchedKeys.has(p.key),
   );
   const sent = sentLikes.filter((p) => !matchedKeys.has(p.key));

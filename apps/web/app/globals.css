@@ -303,3 +303,34 @@ button.face:focus-visible { outline: 2px solid var(--accent); outline-offset: 3p
 .face.back .viz.compact:not(.wheel) .legend { justify-content: center; }
 .viz.compact.wheel text { font-size: 30px; }
 .viz.compact.wheel .legend { display: none; }
+
+/* Trade compatibility breakdown */
+.compat { display: flex; flex-direction: column; gap: 10px; }
+.compat-parts { display: flex; flex-direction: column; gap: 6px; }
+.compat-part { display: grid; grid-template-columns: 82px 1fr 28px 46px; align-items: center; gap: 8px; font-size: 13px; }
+.compat-label { color: var(--ink-2); font-weight: 600; }
+.compat-val { text-align: right; font-weight: 600; }
+.compat-w { text-align: right; }
+
+/* Forms (My shelf editing, negotiation) */
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+.field input, .field select, .input {
+  font: inherit; font-size: 14px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; min-width: 0;
+}
+.input-sm { width: 76px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; align-items: end; }
+.form-grid .wide { grid-column: span 2; }
+.stars { display: inline-flex; gap: 1px; }
+.star { background: none; border: 0; padding: 0 1px; font-size: 16px; line-height: 1; cursor: pointer; color: var(--axis); }
+.star.on { color: var(--warn); }
+.star:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
+.btn-sm { padding: 3px 9px; font-size: 12px; }
+.btn-danger { color: var(--bad); }
+.funnel { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.banner { font-size: 13px; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); }
+.banner.bad { color: var(--bad); }
+@media (max-width: 700px) {
+  .funnel { grid-template-columns: repeat(2, 1fr); }
+  .form-grid .wide { grid-column: span 1; }
+}

@@ -5,6 +5,7 @@ import { readDistribution } from "@qzips/core";
 import { useMemo } from "react";
 import { labelFor, plugin } from "@/lib/category";
 import { catalog, profileOf, resolvedItemsOf, userName } from "@/lib/engine";
+import { useStore } from "@/lib/store";
 import { AccordRadar } from "./viz/AccordRadar";
 import { ScentMap } from "./viz/ScentMap";
 import { SeasonWheel } from "./viz/SeasonWheel";
@@ -39,8 +40,9 @@ function explain(before: CollectionProfile, after: CollectionProfile): string[] 
 }
 
 export function TradeInsight({ proposal: p, viewerId }: { proposal: TradeProposal; viewerId: string }) {
-  const items = useMemo(() => resolvedItemsOf(viewerId), [viewerId]);
-  const before = useMemo(() => profileOf(viewerId), [viewerId]);
+  const { inventoryVersion } = useStore();
+  const items = useMemo(() => resolvedItemsOf(viewerId), [viewerId, inventoryVersion]);
+  const before = useMemo(() => profileOf(viewerId), [viewerId, inventoryVersion]);
   const after = useMemo(() => profileAfterTrade(plugin, items, p.me.gives, p.them.gives), [items, p]);
   const incoming = p.them.gives.entry;
   const lines = explain(before, after);
@@ -59,7 +61,7 @@ export function TradeInsight({ proposal: p, viewerId }: { proposal: TradeProposa
         <ul style={{ margin: "0 0 12px", paddingLeft: 18 }}>
           {lines.map((l) => <li key={l}>{l}</li>)}
           <li className="muted">
-            {userName(p.them.userId)} scores your {p.me.gives.entry.name} at {Math.round(p.them.receivesScores.recommendation * 100)} for their shelf
+            Trade compatibility for {userName(p.them.userId)}: {Math.round(p.them.compatibility.score * 100)}% (preference {Math.round(p.them.compatibility.preference * 100)}, value {Math.round(p.them.compatibility.value * 100)}, discovery {Math.round(p.them.compatibility.discovery * 100)})
           </li>
         </ul>
         <ScentMap mine={items.map((r) => r.entry.id)} leaving={p.me.gives.entry.id} incoming={[incoming.id]} />
