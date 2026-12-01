@@ -16,12 +16,27 @@ export const fragrancePlugin: CategoryPlugin = {
   id: "fragrance",
   displayName: "Fragrance",
   features: [
-    { kind: "weighted-set", key: "accords", label: "Accords", vocabulary: ACCORDS, weight: 3 },
-    { kind: "tags", key: "notes", label: "Notes", groups: ["top", "middle", "base"], weight: 1.5 },
-    { kind: "distribution", key: "seasons", label: "Seasons", categories: SEASONS, cyclic: true, weight: 2 },
+    {
+      kind: "weighted-set", key: "accords", label: "Accords", vocabulary: ACCORDS, weight: 3,
+      description: "Scent families like woody, citrus or gourmand, worked out from the notes. Base notes count most because they last longest. This is the biggest factor in similarity.",
+    },
+    {
+      kind: "tags", key: "notes", label: "Notes", groups: ["top", "middle", "base"], weight: 1.5,
+      description: "The individual ingredients (bergamot, vanilla, cedar…) across the top, heart and base. Measured as the share of this bottle's notes you already have in bottles you like.",
+    },
+    {
+      kind: "distribution", key: "seasons", label: "Seasons", categories: SEASONS, cyclic: true, weight: 2,
+      description: "When the community says it's best worn: spring, summer, fall or winter. Bright scents lean summer; warm, heavy ones lean winter.",
+    },
     // masculine/feminine lean: men = {1,0}, women = {0,1}, unisex = {.5,.5}
-    { kind: "distribution", key: "gender", label: "Gender lean", categories: ["masculine", "feminine"], weight: 0.5 },
-    { kind: "scalar", key: "intensity", label: "Concentration", min: 1, max: 4, weight: 0.5 },
+    {
+      kind: "distribution", key: "gender", label: "Gender lean", categories: ["masculine", "feminine"], weight: 0.5,
+      description: "How it's marketed: men's, women's or unisex. It counts for little, since anyone can wear anything.",
+    },
+    {
+      kind: "scalar", key: "intensity", label: "Concentration", min: 1, max: 4, weight: 0.5,
+      description: "Strength, from EDT to EDP to Parfum to Extrait. Higher concentrations last longer and project more.",
+    },
   ],
   valuation: {
     unit: "ml",

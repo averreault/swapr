@@ -1,7 +1,9 @@
 "use client";
 
 import { commission, readTags, readWeighted, type CatalogEntry, type TradeProposal, type Valuation } from "@qzips/core";
-import { labelFor, plugin } from "@/lib/category";
+import { featureDescription, labelFor, plugin } from "@/lib/category";
+import { CHART_INFO, SCORE_INFO } from "@/lib/info";
+import { InfoTip } from "./InfoTip";
 import { resolvedItemsOf } from "@/lib/engine";
 
 /** Decorative per-accord tints for the card header. Identity is carried by text, never by these. */
@@ -93,7 +95,9 @@ export function ValueScale({ mine, theirs, cash, mineName, theirsName }: {
           {cash === 0 ? <b>Even trade</b> : cash > 0 ? <b>You add {money(cash)}</b> : <b>They add {money(-cash)}</b>}
           <span className="subtle"> · ranges overlap {overlap(mine, theirs) ? "✓" : "✗"}</span>
         </span>
-        <span className="subtle">Fee {money(fee)} each</span>
+        <span className="subtle">
+          Fee {money(fee)} each <InfoTip label="How values are estimated"><b>{CHART_INFO.value!.title}</b>{CHART_INFO.value!.body}</InfoTip>
+        </span>
       </div>
     </div>
   );
@@ -132,6 +136,41 @@ export function NoteDiff({ viewerId, entry, excludeItemId }: { viewerId: string;
  * Score chips. The mode decides which score leads: Familiar is about
  * similarity, Discovery about "something new you'll like", Balanced both.
  */
+/** The ⓘ for a score chip. */
+export function ScoreInfo({ k }: { k: string }) {
+  const info = SCORE_INFO[k];
+  if (!info) return null;
+  return (
+    <InfoTip label={`What is ${info.title}?`}>
+      <b>{info.title}</b>
+      <div>{info.body}</div>
+    </InfoTip>
+  );
+}
+
+/** The ⓘ for a feature row (accords, notes, seasons...). */
+export function FeatureInfo({ k }: { k: string }) {
+  const d = featureDescription(k);
+  if (!d) return null;
+  return (
+    <InfoTip label={`What does ${labelFor(k)} mean?`}>
+      <b>{labelFor(k)}</b>
+      <div>{d}</div>
+    </InfoTip>
+  );
+}
+
+/** The ⓘ for a chart title. */
+export function ChartInfo({ k }: { k: keyof typeof CHART_INFO }) {
+  const info = CHART_INFO[k]!;
+  return (
+    <InfoTip label={`About the ${info.title.toLowerCase()}`} wide={info.wide}>
+      <b>{info.title}</b>
+      <div>{info.body}</div>
+    </InfoTip>
+  );
+}
+
 export function scoreChips(p: TradeProposal) {
   const s = p.me.receivesScores;
   const similarity = { key: "similarity", label: "Similarity", value: `${Math.round(s.similarity.overall * 100)}`, hint: "How close it is to your overall taste (all your bottles, weighted by how much you love them)" };

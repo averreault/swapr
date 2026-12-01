@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { pct, useSvgPointer } from "./useSvgPointer";
 
 export interface RadarSeries {
@@ -25,14 +25,21 @@ interface Props {
   normalize?: boolean;
   /** Small-card layout: short labels, larger type, no footnote. */
   compact?: boolean;
+  /** Optional picture per axis, drawn above its label (SVG; receives x, y, size). */
+  iconFor?: (axis: string, x: number, y: number, size: number) => ReactNode;
+  /** Optional explanation per axis, shown in the hover tooltip. */
+  describe?: (axis: string) => string | undefined;
 }
 
 const S = 360;
 const C = S / 2;
-const R = 118;
+const R_FULL = 118;
 
-export function AccordRadar({ axes, labelFor: fullLabel, series, normalize = true, compact = false }: Props) {
-  const labelFor = compact ? (a: string) => fullLabel(a).split(" / ")[0]! : fullLabel;
+export function AccordRadar({ axes, labelFor: fullLabel, series, normalize = true, compact = false, iconFor, describe }: Props) {
+  const labelFor = compact || iconFor ? (a: string) => fullLabel(a).split(" / ")[0]! : fullLabel;
+  // Icons need room around the rim: shrink the web a little.
+  const R = iconFor ? (compact ? 100 : 104) : R_FULL;
+  const iconSize = compact ? 30 : 24;
   const { ref, hover, setHover, toView, toPct } = useSvgPointer(S, S);
   const n = axes.length;
   const angle = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / n;
@@ -47,7 +54,9 @@ export function AccordRadar({ axes, labelFor: fullLabel, series, normalize = tru
     [series, axes, normalize],
   );
 
-  const hoverAxis = useMemo(() => {
+  // Keyboard users can tab to each axis; that wins over the pointer.
+  const [focusAxis, setFocusAxis] = useState<number | null>(null);
+  const pointerAxis = useMemo(() => {
     if (!hover) return null;
     const dx = hover.x - C;
     const dy = hover.y - C;
@@ -56,6 +65,7 @@ export function AccordRadar({ axes, labelFor: fullLabel, series, normalize = tru
     if (a < 0) a += 2 * Math.PI;
     return Math.round(a / ((2 * Math.PI) / n)) % n;
   }, [hover, n]);
+  const hoverAxis = focusAxis ?? pointerAxis;
 
   const path = (vals: number[]) =>
     vals.map((v, i) => {
@@ -83,8 +93,43 @@ export function AccordRadar({ axes, labelFor: fullLabel, series, normalize = tru
         ))}
         {axes.map((a, i) => {
           const p = at(i, R);
-          const l = at(i, R + 18);
           const cos = Math.cos(angle(i));
+          const strong = hoverAxis === i ? "label-strong" : undefined;
+          if (iconFor) {
+            // Icon stacked over a centered label, so side labels don't run wide.
+            const l = at(i, R + (compact ? 34 : 30));
+            const d = describe?.(a);
+            return (
+              <g key={a}>
+                <line x1={C} y1={C} x2={p.x} y2={p.y} stroke={hoverAxis === i ? "var(--axis)" : "var(--grid)"} />
+                {/* Each accord is its own info target: hover, tap or tab to it. */}
+                <g
+                  className="axis-target"
+                  tabIndex={0}
+                  role="img"
+                  aria-label={`${fullLabel(a)}${d ? `: ${d}` : ""}`}
+                  onFocus={() => setFocusAxis(i)}
+                  onBlur={() => setFocusAxis(null)}
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  <rect
+                    x={l.x - 34}
+                    y={l.y - iconSize - 2}
+                    width={68}
+                    height={iconSize + (compact ? 28 : 22)}
+                    rx={8}
+                    className="axis-hit"
+                    fill={hoverAxis === i ? "var(--surface-2)" : "transparent"}
+                  />
+                  {iconFor(a, l.x - iconSize / 2, l.y - iconSize + 2, iconSize)}
+                  <text x={l.x} y={l.y + (compact ? 18 : 14)} textAnchor="middle" className={strong}>
+                    {labelFor(a)}
+                  </text>
+                </g>
+              </g>
+            );
+          }
+          const l = at(i, R + 18);
           return (
             <g key={a}>
               <line x1={C} y1={C} x2={p.x} y2={p.y} stroke={hoverAxis === i ? "var(--axis)" : "var(--grid)"} />
@@ -92,7 +137,7 @@ export function AccordRadar({ axes, labelFor: fullLabel, series, normalize = tru
                 x={l.x}
                 y={l.y + 4}
                 textAnchor={Math.abs(cos) < 0.2 ? "middle" : cos > 0 ? "start" : "end"}
-                className={hoverAxis === i ? "label-strong" : undefined}
+                className={strong}
               >
                 {labelFor(a)}
               </text>
@@ -118,8 +163,22 @@ export function AccordRadar({ axes, labelFor: fullLabel, series, normalize = tru
       </svg>
 
       {hoverAxis !== null && (
-        <div className="tooltip" style={toPct(at(hoverAxis, R).x, at(hoverAxis, R).y)}>
-          <b>{labelFor(axes[hoverAxis]!)}</b>
+        <div
+          className="tooltip"
+          style={(() => {
+            // Anchor toward the center for side axes so it stays inside the chart
+            // (it would be clipped on the back of a flipped card).
+            const pt = at(hoverAxis, R);
+            const side = pt.x < S * 0.35 ? "left" : pt.x > S * 0.65 ? "right" : "center";
+            return {
+              ...toPct(pt.x, pt.y),
+              ...(side === "left" ? { left: 0 } : side === "right" ? { left: "auto", right: 0 } : {}),
+              transform: side === "center" ? "translate(-50%, calc(-100% - 12px))" : "translateY(calc(-100% - 12px))",
+            };
+          })()}
+        >
+          <b>{fullLabel(axes[hoverAxis]!)}</b>
+          {describe?.(axes[hoverAxis]!) && <div className="t-desc">{describe(axes[hoverAxis]!)}</div>}
           {scaled.map((s) => (
             <div className="t-row" key={s.id}>
               <span><span className="key" style={{ background: s.color }} />{s.label}</span>

@@ -3,7 +3,8 @@
 import { readDistribution, type DistributionFeature, type WeightedSetFeature } from "@qzips/core";
 import Link from "next/link";
 import { useMemo } from "react";
-import { itemSubtitle, labelFor, plugin } from "@/lib/category";
+import { axisExtras, CategoryIcon, itemSubtitle, labelFor, plugin } from "@/lib/category";
+import { ChartInfo } from "./TradeParts";
 import { availableFrom, discoverFor, profileOf, resolvedItemsOf, userName, valuationOf } from "@/lib/engine";
 import { useStore } from "@/lib/store";
 import { AccordRadar } from "./viz/AccordRadar";
@@ -35,27 +36,29 @@ export function Collection() {
         <div className="grid-3">
           <div><div className="eyebrow">{userName(viewerId)}'s shelf</div><h1 className="tabular">{items.length} {plugin.viz.itemNounPlural}</h1></div>
           <div><div className="eyebrow">Estimated value</div><h1 className="tabular">${Math.round(total.est)}</h1><div className="subtle tabular">${Math.round(total.lo)}–${Math.round(total.hi)}</div></div>
-          <div><div className="eyebrow">Your style</div><h2 style={{ marginTop: 4 }}>{topAccords.map((t) => labelFor(radarSpec.key, t)).join(" · ")}</h2>
+          <div><div className="eyebrow">Your style</div><h2 style={{ marginTop: 4 }} className="style-line">{topAccords.map((t, i) => (
+              <span key={t}>{i > 0 && " · "}<CategoryIcon featureKey={radarSpec.key} category={t} size={22} /> {labelFor(radarSpec.key, t)}</span>
+            ))}</h2>
             <div className="subtle">Rarely: {missing.map((t) => labelFor(radarSpec.key, t)).join(", ")}{gaps.length ? ` · ${gaps.join(", ")}` : ""}</div></div>
         </div>
       </section>
 
       <div className="grid-2">
         <section className="card">
-          <div className="card-title"><h3>Where your shelf sits</h3><span className="subtle">Orange: bottles that would round it out</span></div>
+          <div className="card-title"><h3>Where your shelf sits <ChartInfo k="map" /></h3><span className="subtle">Orange: bottles that would round it out</span></div>
           <ScentMap mine={items.map((r) => r.entry.id)} incoming={recs.map((r) => r.entry.id)} labelIds={recs.slice(0, 3).map((r) => r.entry.id)} />
         </section>
         <div className="stack">
           <section className="card">
-            <div className="card-title"><h3>Accord profile</h3></div>
-            <AccordRadar axes={radarSpec.vocabulary} labelFor={(a) => labelFor(radarSpec.key, a)} series={[{ id: "now", label: "Your shelf", color: "var(--mine)", values: accords, area: true }]} />
+            <div className="card-title"><h3>Accord profile <ChartInfo k="accords" /></h3></div>
+            <AccordRadar {...axisExtras(radarSpec.key)} axes={radarSpec.vocabulary} labelFor={(a) => labelFor(radarSpec.key, a)} series={[{ id: "now", label: "Your shelf", color: "var(--mine)", values: accords, area: true }]} />
           </section>
         </div>
       </div>
 
       <div className="grid-2">
         <section className="card">
-          <div className="card-title"><h3>{labelFor(wheelSpec.key)} coverage</h3></div>
+          <div className="card-title"><h3>{labelFor(wheelSpec.key)} coverage <ChartInfo k="seasons" /></h3></div>
           <SeasonWheel
             categories={wheelSpec.categories}
             labelFor={(c) => labelFor(wheelSpec.key, c)}

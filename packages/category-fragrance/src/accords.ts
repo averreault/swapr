@@ -37,6 +37,22 @@ export const ACCORD_LABELS: Record<Accord, string> = {
   musky: "Musky / Powdery",
 };
 
+/** Plain-language explanation of each accord, for info tooltips. */
+export const ACCORD_DESCRIPTIONS: Record<Accord, string> = {
+  citrus: "Bright, zesty peel. Fresh and uplifting, but usually the first thing to fade.",
+  aquatic: "Sea air, salt and water. Clean, cool and summery.",
+  green: "Crushed leaves, stems and cut grass. Fresh, a little bitter.",
+  aromatic: "Herbs like lavender, sage and rosemary. The classic barbershop freshness.",
+  woody: "Dry cedar, creamy sandalwood, earthy vetiver. The backbone of many scents.",
+  smoky: "Smoke, birch tar, leather and tobacco. Dark, rugged and cozy.",
+  amber: "Warm resins like amber, labdanum, incense and benzoin. Glowing and rich.",
+  spicy: "Pepper, cardamom, cinnamon, clove. Adds heat or sparkle.",
+  gourmand: "Edible notes: vanilla, tonka, caramel, coffee, chocolate. Sweet and comforting.",
+  fruity: "Apple, pear, berries, pineapple. Juicy and playful.",
+  floral: "Rose, jasmine, tuberose, orange blossom. From fresh petals to heady white flowers.",
+  musky: "Soft skin-like musks, powdery iris, clean laundry. The cozy trail a scent leaves.",
+};
+
 type Mix = Partial<Record<Accord, number>>;
 
 export const NOTE_ACCORDS: Record<string, Mix> = {
@@ -233,6 +249,15 @@ export const NOTE_ACCORDS: Record<string, Mix> = {
   aldehydes: { musky: 0.6, floral: 0.3 },
   "white musk": { musky: 1 },
 };
+
+/** Notes that mostly belong to an accord (weight >= 0.8), e.g. woody -> cedar, sandalwood. */
+export function exampleNotes(accord: Accord, n = 4): string[] {
+  return Object.entries(NOTE_ACCORDS)
+    .filter(([note, mix]) => (mix[accord] ?? 0) >= 0.8 && !note.includes("notes") && !note.includes("accord"))
+    .sort((a, b) => (b[1][accord] ?? 0) - (a[1][accord] ?? 0))
+    .slice(0, n)
+    .map(([note]) => note);
+}
 
 /** Base notes last longest and define a scent; top notes fade in minutes. */
 export const PYRAMID_WEIGHT = { top: 0.7, middle: 0.9, base: 1.0 } as const;

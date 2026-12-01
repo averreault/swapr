@@ -4,10 +4,14 @@
  * (plugin + data loader + labels) and swap the import here.
  */
 import {
+  ACCORD_DESCRIPTIONS,
   ACCORD_LABELS,
+  exampleNotes,
   fragrancePlugin,
   loadSeed,
+  type Accord,
 } from "@qzips/category-fragrance";
+import { AccordIcon, hasAccordIcon } from "@/components/fragrance/AccordIcon";
 
 export const plugin = fragrancePlugin;
 export const loadData = loadSeed;
@@ -55,4 +59,45 @@ export const MODE_COPY = {
 export function itemSubtitle(meta: Readonly<Record<string, string | number>> | undefined): string {
   if (!meta) return "";
   return [meta.concentration, meta.gender, meta.tier].filter(Boolean).join(" · ");
+}
+
+/** Plain-language description of a feature (e.g. "accords"). */
+export function featureDescription(featureKey: string): string | undefined {
+  return plugin.features.find((f) => f.key === featureKey)?.description;
+}
+
+/** Description of one category value, e.g. accords:woody. */
+export function describeCategory(featureKey: string, category: string): string | undefined {
+  if (featureKey === "accords") {
+    const a = category as Accord;
+    const examples = exampleNotes(a, 4);
+    return `${ACCORD_DESCRIPTIONS[a]}${examples.length ? ` Notes like ${examples.join(", ")}.` : ""}`;
+  }
+  return undefined;
+}
+
+/** Picture for a category value, if the category has one (accords do). */
+export function CategoryIcon({ featureKey, category, size = 20, x, y }: { featureKey: string; category: string; size?: number; x?: number; y?: number }) {
+  if (featureKey !== "accords" || !hasAccordIcon(category)) return null;
+  return <AccordIcon accord={category} size={size} x={x} y={y} />;
+}
+
+/** Radar props for a weighted-set feature: per-axis picture and description. */
+export function axisExtras(featureKey: string) {
+  return {
+    iconFor: (axis: string, x: number, y: number, size: number) => (
+      <CategoryIcon featureKey={featureKey} category={axis} x={x} y={y} size={size} />
+    ),
+    describe: (axis: string) => describeCategory(featureKey, axis),
+  };
+}
+
+/** Accord name with its picture, for chips and inline text. */
+export function CategoryChip({ featureKey, category }: { featureKey: string; category: string }) {
+  return (
+    <span className="note chip-icon">
+      <CategoryIcon featureKey={featureKey} category={category} size={16} />
+      {labelFor(featureKey, category)}
+    </span>
+  );
 }

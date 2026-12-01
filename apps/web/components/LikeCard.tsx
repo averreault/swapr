@@ -2,10 +2,10 @@
 
 import { readDistribution, type DistributionFeature, type TradeProposal, type WeightedSetFeature } from "@qzips/core";
 import { useState, type MouseEvent, type ReactNode } from "react";
-import { itemSubtitle, labelFor, plugin } from "@/lib/category";
+import { axisExtras, CategoryChip, itemSubtitle, labelFor, plugin } from "@/lib/category";
 import { profileOf, userName } from "@/lib/engine";
 import { BottleArt } from "./BottleArt";
-import { scoreChips, Swatch, topTags } from "./TradeParts";
+import { ScoreInfo, scoreChips, Swatch, topTags } from "./TradeParts";
 import { AccordRadar } from "./viz/AccordRadar";
 import { SeasonWheel } from "./viz/SeasonWheel";
 
@@ -69,7 +69,7 @@ export function LikeCard({ proposal: p, viewerId, direction, actions }: Props) {
             </div>
             <div className="note-chips" style={{ marginTop: 12 }}>
               {topTags(incoming.entry).map((t) => (
-                <span key={t} className="note">{labelFor(radarSpec.key, t)}</span>
+                <CategoryChip key={t} featureKey={radarSpec.key} category={t} />
               ))}
             </div>
             <div className="flip-hint">Tap to see the data ↻</div>
@@ -88,15 +88,17 @@ export function LikeCard({ proposal: p, viewerId, direction, actions }: Props) {
 
           <div className="lead-scores" style={{ gridTemplateColumns: `repeat(${lead.length}, 1fr)` }}>
             {lead.map((c) => (
-              <div className="lead-score compact" key={c.key} title={c.hint}>
+              <div className="lead-score compact" key={c.key}>
                 <b className="tabular">{c.value}<small>%</small></b>
                 <span>{c.label}</span>
+                <ScoreInfo k={c.key} />
               </div>
             ))}
           </div>
 
           <AccordRadar
             compact
+            {...axisExtras(radarSpec.key)}
             axes={radarSpec.vocabulary}
             labelFor={(a) => labelFor(radarSpec.key, a)}
             series={[

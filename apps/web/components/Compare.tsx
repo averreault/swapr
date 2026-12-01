@@ -2,7 +2,8 @@
 
 import { certaintyFor, readDistribution, readTagGroups, type DistributionFeature, type WeightedSetFeature } from "@qzips/core";
 import { useMemo, useState } from "react";
-import { itemSubtitle, labelFor, plugin } from "@/lib/category";
+import { axisExtras, itemSubtitle, labelFor, plugin } from "@/lib/category";
+import { ChartInfo } from "./TradeParts";
 import { catalog, compareEntries, entries } from "@/lib/engine";
 import { SimilarityBars } from "./TradeInsight";
 import { AccordRadar } from "./viz/AccordRadar";
@@ -42,10 +43,10 @@ export function Compare() {
   };
 
   const selector = (value: string, set: (v: string) => void, color: string, label: string) => (
-    <label className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+    <label className="row" style={{ gap: 8, flexWrap: "nowrap", minWidth: 0 }}>
       <span className="key" style={{ background: color, width: 12, height: 12 }} />
       <span className="sr-only">{label}</span>
-      <select value={value} onChange={(e) => set(e.target.value)} style={{ maxWidth: "100%" }}>
+      <select value={value} onChange={(e) => set(e.target.value)} style={{ minWidth: 0, width: "100%", maxWidth: 420 }}>
         {sorted.map((e) => <option key={e.id} value={e.id}>{e.name} — {e.brand}</option>)}
       </select>
     </label>
@@ -77,12 +78,13 @@ export function Compare() {
 
       <div className="grid-2">
         <section className="card">
-          <div className="card-title"><h3>Map</h3><span className="subtle">Click a dot to set {next === "a" ? "the blue" : "the orange"} pick</span></div>
+          <div className="card-title"><h3>Map <ChartInfo k="map" /></h3><span className="subtle">Click a dot to set {next === "a" ? "the blue" : "the orange"} pick</span></div>
           <ScentMap mine={[a]} incoming={[b]} labelIds={[a, b]} territory={false} onSelect={pick} legend={{ mine: A.name, incoming: B.name }} />
         </section>
         <section className="card">
-          <div className="card-title"><h3>Accords</h3></div>
+          <div className="card-title"><h3>Accords <ChartInfo k="accords" /></h3></div>
           <AccordRadar
+            {...axisExtras(radarSpec.key)}
             axes={radarSpec.vocabulary}
             labelFor={(x) => labelFor(radarSpec.key, x)}
             series={[
@@ -107,7 +109,7 @@ export function Compare() {
           />
         </section>
         <section className="card">
-          <div className="card-title"><h3>Similarity by feature</h3></div>
+          <div className="card-title"><h3>Similarity by feature <ChartInfo k="breakdown" /></h3></div>
           <SimilarityBars byFeature={sim.byFeature} />
           <table className="data" style={{ marginTop: 14 }}>
             <thead><tr><th /><th>{A.name}</th><th>{B.name}</th></tr></thead>

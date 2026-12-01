@@ -3,7 +3,8 @@
 import { profileAfterTrade, type CollectionProfile, type DistributionFeature, type TradeProposal, type WeightedSetFeature } from "@qzips/core";
 import { readDistribution } from "@qzips/core";
 import { useMemo } from "react";
-import { labelFor, plugin } from "@/lib/category";
+import { axisExtras, labelFor, plugin } from "@/lib/category";
+import { ChartInfo, FeatureInfo } from "./TradeParts";
 import { catalog, profileOf, resolvedItemsOf, userName } from "@/lib/engine";
 import { AccordRadar } from "./viz/AccordRadar";
 import { ScentMap } from "./viz/ScentMap";
@@ -62,13 +63,15 @@ export function TradeInsight({ proposal: p, viewerId }: { proposal: TradeProposa
             {userName(p.them.userId)} scores your {p.me.gives.entry.name} at {Math.round(p.them.receivesScores.recommendation * 100)} for their shelf
           </li>
         </ul>
+        <div className="row subtle" style={{ gap: 6, marginBottom: 4 }}>How to read the map <ChartInfo k="map" /></div>
         <ScentMap mine={items.map((r) => r.entry.id)} leaving={p.me.gives.entry.id} incoming={[incoming.id]} />
       </section>
 
       <div className="grid-2">
         <section className="card">
-          <div className="card-title"><h3>Accord profile</h3></div>
+          <div className="card-title"><h3>Accord profile <ChartInfo k="accords" /></h3></div>
           <AccordRadar
+            {...axisExtras(radarSpec.key)}
             axes={radarSpec.vocabulary}
             labelFor={(a) => labelFor(radarSpec.key, a)}
             series={[
@@ -79,7 +82,7 @@ export function TradeInsight({ proposal: p, viewerId }: { proposal: TradeProposa
           />
         </section>
         <section className="card">
-          <div className="card-title"><h3>{labelFor(wheelSpec.key)} coverage</h3></div>
+          <div className="card-title"><h3>{labelFor(wheelSpec.key)} coverage <ChartInfo k="seasons" /></h3></div>
           <SeasonWheel
             categories={wheelSpec.categories}
             labelFor={(c) => labelFor(wheelSpec.key, c)}
@@ -95,7 +98,7 @@ export function TradeInsight({ proposal: p, viewerId }: { proposal: TradeProposa
       <section className="card">
         <div className="card-title">
           <div>
-            <h3>Compared with your overall taste</h3>
+            <h3>Compared with your overall taste <ChartInfo k="breakdown" /></h3>
             <div className="subtle">Every bottle you own, weighted by how much you love it{nearestEntry ? ` · closest single bottle: ${nearestEntry.name} (${Math.round(nearest!.similarity.overall * 100)}%)` : ""}</div>
           </div>
           <span className="subtle tabular">{Math.round(p.me.receivesScores.similarity.overall * 100)}% overall</span>
@@ -112,7 +115,7 @@ export function SimilarityBars({ byFeature }: { byFeature: Record<string, number
       <tbody>
         {plugin.features.map((f) => (
           <tr key={f.key}>
-            <td style={{ width: 130 }}>{f.label}</td>
+            <td style={{ width: 150 }}>{f.label} <FeatureInfo k={f.key} /></td>
             <td>
               <div className="bar-track"><div className="bar-fill" style={{ width: `${Math.round((byFeature[f.key] ?? 0) * 100)}%` }} /></div>
             </td>

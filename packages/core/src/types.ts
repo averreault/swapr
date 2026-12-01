@@ -19,6 +19,8 @@ export interface WeightedSetFeature {
   kind: "weighted-set";
   key: string;
   label: string;
+  /** Plain-language explanation shown in info tooltips. */
+  description?: string;
   vocabulary: readonly string[];
   /** Relative importance in the similarity vector. */
   weight: number;
@@ -33,6 +35,8 @@ export interface DistributionFeature {
   kind: "distribution";
   key: string;
   label: string;
+  /** Plain-language explanation shown in info tooltips. */
+  description?: string;
   categories: readonly string[];
   cyclic?: boolean;
   weight: number;
@@ -43,6 +47,8 @@ export interface ScalarFeature {
   kind: "scalar";
   key: string;
   label: string;
+  /** Plain-language explanation shown in info tooltips. */
+  description?: string;
   min: number;
   max: number;
   weight: number;
@@ -57,6 +63,8 @@ export interface TagListFeature {
   kind: "tags";
   key: string;
   label: string;
+  /** Plain-language explanation shown in info tooltips. */
+  description?: string;
   /** Optional named groups, e.g. top / heart / base notes. */
   groups?: readonly string[];
   weight: number;

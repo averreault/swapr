@@ -2,10 +2,10 @@
 
 import type { TradeProposal } from "@qzips/core";
 import { useRef, useState } from "react";
-import { itemSubtitle, labelFor, plugin } from "@/lib/category";
+import { CategoryChip, itemSubtitle, plugin } from "@/lib/category";
 import { catalog, userName } from "@/lib/engine";
 import { BottleArt } from "./BottleArt";
-import { BottleGauge, NoteDiff, scoreChips, Swatch, topTags, ValueScale } from "./TradeParts";
+import { BottleGauge, NoteDiff, ScoreInfo, scoreChips, Swatch, topTags, ValueScale } from "./TradeParts";
 
 interface Props {
   proposal: TradeProposal;
@@ -68,8 +68,9 @@ export function TradeCard({ proposal: p, viewerId, onDecide }: Props) {
         <div>
           <div className="eyebrow">{incoming.entry.brand}</div>
           <h2>{incoming.entry.name}</h2>
-          <div className="subtle">
-            {itemSubtitle(incoming.entry.meta)} · {topTags(incoming.entry).map((t) => labelFor(plugin.viz.radarFeature, t)).join(", ")}
+          <div className="subtle">{itemSubtitle(incoming.entry.meta)}</div>
+          <div className="note-chips" style={{ marginTop: 8 }}>
+            {topTags(incoming.entry).map((t) => <CategoryChip key={t} featureKey={plugin.viz.radarFeature} category={t} />)}
           </div>
         </div>
 
@@ -79,17 +80,18 @@ export function TradeCard({ proposal: p, viewerId, onDecide }: Props) {
             <>
               <div className="lead-scores" style={{ gridTemplateColumns: `repeat(${lead.length}, 1fr)` }}>
                 {lead.map((c) => (
-                  <div className="lead-score" key={c.key} title={c.hint}>
+                  <div className="lead-score" key={c.key}>
                     <b className="tabular">{c.value}<small>%</small></b>
                     <span>{c.label}</span>
+                    <ScoreInfo k={c.key} />
                   </div>
                 ))}
               </div>
               <div className="scores" style={{ gridTemplateColumns: `repeat(${rest.length}, 1fr)` }}>
                 {rest.map((c) => (
-                  <div className="score" key={c.key} title={c.hint}>
+                  <div className="score" key={c.key}>
                     <b className="tabular">{c.value}</b>
-                    <span>{c.label}</span>
+                    <span>{c.label} <ScoreInfo k={c.key} /></span>
                   </div>
                 ))}
               </div>
