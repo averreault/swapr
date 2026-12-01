@@ -1,11 +1,14 @@
 "use client";
 
-import { RECOMMENDATION_MODES } from "@qzips/core";
+import { RECOMMENDATION_MODES, type TradeProposal } from "@qzips/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MODE_COPY, plugin } from "@/lib/category";
-import { feedFor, resolvedItemsOf, userName } from "@/lib/engine";
+import { feedFor, resolvedItemsOf, standoutsFor, userName } from "@/lib/engine";
 import { useStore } from "@/lib/store";
+import { BottleArt } from "./BottleArt";
+import { BrandLine, RatingLine } from "./Facts";
 import { TradeInsight } from "./TradeInsight";
+import { Swatch } from "./TradeParts";
 import { TradePair } from "./TradePair";
 
 const STATUS_SHORT = { "want-to-trade": "want to trade", "open-to-trade": "open", keep: "not available" } as const;
@@ -21,17 +24,29 @@ export function Discover() {
 
   const feed = useMemo(() => feedFor(viewerId, { mode, offerIds }), [viewerId, mode, offerIds, inventoryVersion]);
   const queue = feed.filter((p) => !swiped.has(p.key));
-  const current = queue[0];
+  // "We think you might love": 80%+ taste matches, not yet liked or passed.
+  const allStandouts = useMemo(() => standoutsFor(viewerId, mode), [viewerId, mode, inventoryVersion]);
+  const standouts = allStandouts.filter((p) => !swiped.has(p.key));
+  // "See it" on a standout puts it in the main view until you decide on it.
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const focused = focusKey ? [...standouts, ...queue].find((p) => p.key === focusKey) : undefined;
+  const current = focused ?? queue[0];
+  const mainRef = useRef<HTMLDivElement>(null);
 
-  const decide = (d: "pass" | "like") => {
-    if (!current) return;
-    const who = userName(current.them.userId);
+  const decideOn = (p: TradeProposal, d: "pass" | "like") => {
+    const who = userName(p.them.userId);
+    if (p.key === focusKey) setFocusKey(null);
     if (d === "pass") {
-      swipe(current, "no");
+      swipe(p, "no");
       return;
     }
-    swipe(current, "yes", "bottle");
-    setNotice(`You liked ${who}'s ${current.them.gives.entry.name}. It's in Likes; if ${who} accepts, you'll negotiate in Trades.`);
+    swipe(p, "yes", "bottle");
+    setNotice(`You liked ${who}'s ${p.them.gives.entry.name}. It's in Likes; if ${who} accepts, you'll negotiate in Trades.`);
+  };
+  const decide = (d: "pass" | "like") => current && decideOn(current, d);
+  const seeIt = (p: TradeProposal) => {
+    setFocusKey(p.key);
+    requestAnimationFrame(() => mainRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
   useEffect(() => {
@@ -90,11 +105,49 @@ export function Discover() {
         </div>
       </section>
 
+      {standouts.length > 0 && (
+        <section className="card standouts discover-main" aria-labelledby="standouts-title">
+          <div className="standouts-head">
+            <span className="standouts-spark" aria-hidden>✦</span>
+            <div>
+              <h2 id="standouts-title">We think you might love</h2>
+              <div className="subtle">Bottles up for trade that are at least 80% similar to your taste.</div>
+            </div>
+          </div>
+          <div className="standout-row">
+            {standouts.map((p) => {
+              const e = p.them.gives.entry;
+              const viewing = current?.key === p.key;
+              return (
+                <article key={p.key} className={`standout${viewing ? " viewing" : ""}`}>
+                  <Swatch entry={e}>
+                    <span className="owner">from {userName(p.them.userId)}</span>
+                    <div className="art"><BottleArt entry={e} fill={p.them.gives.item.fill} size={96} /></div>
+                  </Swatch>
+                  <div className="standout-body">
+                    <BrandLine entry={e} />
+                    <h3>{e.name}</h3>
+                    <RatingLine entry={e} />
+                    <div className="subtle" style={{ marginTop: 4 }}>For your {p.me.gives.entry.name}</div>
+                    <div className="row standout-actions">
+                      <button className="btn btn-sm" onClick={() => seeIt(p)} aria-pressed={viewing}>{viewing ? "Viewing ↓" : "See it"}</button>
+                      <button className="btn btn-sm btn-primary" onClick={() => decideOn(p, "like")}>♥ Like {plugin.viz.itemNoun}</button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {current ? (
-        <div className="stack discover-main">
+        <div className="stack discover-main" ref={mainRef} style={{ scrollMarginTop: 12 }}>
           <div className="row" style={{ justifyContent: "space-between" }}>
             <span className="subtle">
-              Suggested trade with <b style={{ color: "var(--ink)" }}>{userName(current.them.userId)}</b> · {queue.length - 1} more
+              {focused ? <><span className="standout-tag">✦ We think you might love</span> · </> : "Suggested trade with "}
+              <b style={{ color: "var(--ink)" }}>{userName(current.them.userId)}</b> · {focused ? queue.length : queue.length - 1} more
+              {focused && <> · <button className="link-btn" onClick={() => setFocusKey(null)}>Back to suggestions</button></>}
             </span>
             <button className="btn btn-sm" onClick={undo} disabled={!canUndo}>↶ Undo</button>
           </div>

@@ -86,6 +86,21 @@ export function feedFor(userId: string, opts: { mode: RecommendationMode; offerI
   });
 }
 
+/** Similarity to your taste that earns a "We think you might love" spot. */
+export const STANDOUT_SIMILARITY = 0.8;
+
+/**
+ * Hinge-style standouts: tradeable bottles at least 80% similar to the
+ * viewer's overall taste, best first. Searches a wider pool than the feed so
+ * a great match isn't missed just because it ranked outside the top 25.
+ */
+export function standoutsFor(userId: string, mode: RecommendationMode, limit = 3) {
+  return findTrades({ plugin, catalog, comps, itemsByUser: inventory, viewerId: userId, mode, limit: 300 })
+    .filter((p) => p.me.receivesScores.similarity.overall >= STANDOUT_SIMILARITY)
+    .sort((a, b) => b.me.receivesScores.similarity.overall - a.me.receivesScores.similarity.overall)
+    .slice(0, limit);
+}
+
 /**
  * The proposal for one specific pairing (my bottle for their bottle), e.g.
  * when someone liked a bottle and the trade's offered bottle changes.

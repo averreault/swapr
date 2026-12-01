@@ -25,6 +25,9 @@ const LABEL: Record<TradeState, string> = {
 
 const money = (v: number) => `$${Math.round(Math.abs(v))}`;
 const round5 = (v: number) => Math.round(v / 5) * 5;
+/** Trades in these states are over and listed under Closed trades. */
+const CLOSED_STATES: TradeState[] = ["completed", "no-deal", "cancelled"];
+const CLOSED_LABEL: Partial<Record<TradeState, string>> = { completed: "Completed", "no-deal": "Rejected", cancelled: "Cancelled" };
 
 /**
  * The trade lifecycle. Your own moves (offer, counter, accept, decline) are
@@ -35,20 +38,27 @@ const round5 = (v: number) => Math.round(v / 5) * 5;
 export function Trades() {
   const { matches, viewerId } = useStore();
   const mineOnly = matches.filter((m) => m.trade.partyA === viewerId || m.trade.partyB === viewerId);
-  // "No deal" stays up top: it still offers Back to matching.
-  const done = (m: MatchRecord) => ["completed", "cancelled"].includes(m.trade.state);
-  const active = mineOnly.filter((m) => !done(m));
-  const past = mineOnly.filter(done);
+  // Closed = over one way or another: completed, rejected (no deal) or cancelled.
+  const isClosed = (m: MatchRecord) => CLOSED_STATES.includes(m.trade.state);
+  const pending = mineOnly.filter((m) => !isClosed(m));
+  const closed = mineOnly.filter(isClosed);
   return (
     <div className="stack">
-      {active.map((m) => <TradeRow key={m.trade.id} m={m} />)}
-      {past.length > 0 && (
-        <details className="card">
-          <summary style={{ cursor: "pointer", fontWeight: 600 }}>Past trades · {past.length}</summary>
-          <div className="stack" style={{ marginTop: 14 }}>
-            {past.map((m) => <TradeRow key={m.trade.id} m={m} />)}
-          </div>
-        </details>
+      {mineOnly.length > 0 && (
+        <section className="stack">
+          <h2 className="section-head">Pending trades <span className="subtle tabular">· {pending.length}</span></h2>
+          {pending.length ? (
+            pending.map((m) => <TradeRow key={m.trade.id} m={m} />)
+          ) : (
+            <p className="muted" style={{ margin: 0 }}>Nothing in progress right now.</p>
+          )}
+        </section>
+      )}
+      {closed.length > 0 && (
+        <section className="stack">
+          <h2 className="section-head">Closed trades <span className="subtle tabular">· {closed.length}</span></h2>
+          {closed.map((m) => <TradeRow key={m.trade.id} m={m} />)}
+        </section>
       )}
       {mineOnly.length ? null : (
         <section className="card empty">
@@ -132,33 +142,53 @@ function SuccessCard() {
   );
 }
 
-/** Cash amount + direction, from the viewer's point of view (positive = I pay). */
-function CashInput({ value, onChange, otherName }: { value: number; onChange: (v: number) => void; otherName: string }) {
-  const dir = value === 0 ? "even" : value > 0 ? "i-pay" : "they-pay";
-  const amount = Math.abs(value);
-  const set = (d: string, a: number) => onChange(d === "even" ? 0 : d === "i-pay" ? a : -a);
+/**
+ * What the person is typing: who adds cash, and the amount as text. Kept
+ * separate from the number so clearing the amount leaves the field open
+ * (it doesn't snap back to "Even swap") while they type a new one.
+ */
+type CashDraft = { dir: "even" | "i-pay" | "they-pay"; text: string };
+
+const toDraft = (viewerCash: number): CashDraft =>
+  viewerCash === 0 ? { dir: "even", text: "" } : { dir: viewerCash > 0 ? "i-pay" : "they-pay", text: String(Math.abs(viewerCash)) };
+
+/** Cash from the viewer's point of view (positive = I pay), or null while the amount is still empty. */
+const draftCash = (d: CashDraft): number | null => {
+  if (d.dir === "even") return 0;
+  const n = Math.round(Number(d.text));
+  if (!d.text.trim() || !Number.isFinite(n) || n <= 0) return null;
+  return d.dir === "i-pay" ? n : -n;
+};
+
+function CashInput({ draft, onChange, otherName }: { draft: CashDraft; onChange: (d: CashDraft) => void; otherName: string }) {
+  const missing = draft.dir !== "even" && draftCash(draft) === null;
   return (
     <span className="row" style={{ gap: 6 }}>
-      <select className="input" aria-label="Who adds cash" value={dir} onChange={(e) => set(e.target.value, amount || 5)}>
+      <select
+        className="input"
+        aria-label="Who adds cash"
+        value={draft.dir}
+        onChange={(e) => onChange({ dir: e.target.value as CashDraft["dir"], text: draft.text })}
+      >
         <option value="even">Even swap</option>
         <option value="i-pay">I add cash</option>
         <option value="they-pay">{otherName} adds cash</option>
       </select>
-      {dir !== "even" && (
+      {draft.dir !== "even" && (
         <label className="row" style={{ gap: 2 }}>
           $
           <input
             className="input input-sm"
             inputMode="numeric"
             aria-label="Cash amount"
-            value={amount}
-            onChange={(e) => {
-              const n = Math.max(0, Math.round(Number(e.target.value.replace(/[^0-9.]/g, "")) || 0));
-              set(dir, n);
-            }}
+            aria-invalid={missing}
+            placeholder="0"
+            value={draft.text}
+            onChange={(e) => onChange({ dir: draft.dir, text: e.target.value.replace(/[^0-9]/g, "") })}
           />
         </label>
       )}
+      {missing && <span className="subtle" role="status">Enter an amount</span>}
     </span>
   );
 }
@@ -181,9 +211,10 @@ function TradeRow({ m }: { m: MatchRecord }) {
   const offerCash = trade.offer ? toViewer(trade.offer.cash) : null;
   const offerByMe = trade.offer?.by === viewerId;
 
-  const [draft, setDraft] = useState<number>(offerCash ?? suggested);
+  const [draft, setDraft] = useState<CashDraft>(() => toDraft(offerCash ?? suggested));
   // A new offer or counter resets the input to it.
-  useEffect(() => setDraft(offerCash ?? suggested), [offerCash, suggested]);
+  useEffect(() => setDraft(toDraft(offerCash ?? suggested)), [offerCash, suggested]);
+  const draftValue = draftCash(draft);
   const fire = (e: TradeEvent) => setError(advance(trade.id, e));
 
   const offPath = !HAPPY_PATH.includes(trade.state);
@@ -239,7 +270,10 @@ function TradeRow({ m }: { m: MatchRecord }) {
     <section className="card">
       <div className="card-title">
         <div>
-          <div className="eyebrow">With {otherName}</div>
+          <div className="eyebrow">
+            With {otherName}
+            {CLOSED_LABEL[trade.state] && <span className={`status-pill ${trade.state}`}>{CLOSED_LABEL[trade.state]}</span>}
+          </div>
           <h3>Your {mine.gives.entry.name} ⇄ their {theirs.gives.entry.name}</h3>
         </div>
         <span className="subtle tabular">
@@ -281,11 +315,11 @@ function TradeRow({ m }: { m: MatchRecord }) {
             {trade.offer && !offerByMe && (
               <button className="btn btn-primary" onClick={() => fire({ type: "ACCEPT", by: viewerId })}>Accept {describe(offerCash!)}</button>
             )}
-            <CashInput value={draft} onChange={setDraft} otherName={otherName} />
+            <CashInput draft={draft} onChange={setDraft} otherName={otherName} />
             <button
               className={`btn ${trade.offer && !offerByMe ? "" : "btn-primary"}`}
-              onClick={() => fire({ type: "OFFER", by: viewerId, cash: toAtoB(draft) })}
-              disabled={offerByMe && draft === offerCash}
+              onClick={() => draftValue !== null && fire({ type: "OFFER", by: viewerId, cash: toAtoB(draftValue) })}
+              disabled={draftValue === null || (offerByMe && draftValue === offerCash)}
             >
               {trade.offer ? (offerByMe ? "Change offer" : "Counter") : "Send offer"}
             </button>
