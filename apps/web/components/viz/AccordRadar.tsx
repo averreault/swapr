@@ -217,7 +217,6 @@ export function AccordRadar({
         {series.map((s) => (
           <span key={s.id}><i style={{ background: s.color }} />{s.label}</span>
         ))}
-        {highlight.length > 0 && <span><b className="hl-key" aria-hidden>Aa</b> {highlightLabel}</span>}
         {normalize && !compact && <span className="subtle">Shapes scaled to each one's strongest accord</span>}
       </div>
     </div>

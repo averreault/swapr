@@ -4,36 +4,28 @@ import type { TradeProposal } from "@qzips/core";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { plugin } from "@/lib/category";
-import { incomingLikesFor, userName } from "@/lib/engine";
+import { userName } from "@/lib/engine";
 import { useStore } from "@/lib/store";
 import { LikeCard } from "./LikeCard";
 
 /**
  * Hinge-style likes. "Liked you" lists collectors who want to trade for one
  * of your bottles; each card shows the bottle you'd get and flips to its
- * data. Matching opens a trade; passing removes the card.
+ * data. Accepting opens a trade; passing removes the card.
  */
 export function Likes() {
-  const { viewerId, mode, swiped, swipe, acceptLike, simulateReply, sentLikes, matches, inventoryVersion } = useStore();
+  const { viewerId, setViewerId, incomingLikes, answerLike, sentLikes, matches } = useStore();
   const [tab, setTab] = useState<"incoming" | "sent">("incoming");
   const [toast, setToast] = useState<string | null>(null);
 
   const matchedKeys = useMemo(() => new Set(matches.map((m) => m.proposal.key)), [matches]);
-  const incoming = useMemo(() => incomingLikesFor(viewerId, { mode }), [viewerId, mode, inventoryVersion]).filter(
-    (p) => !swiped.has(p.key) && !matchedKeys.has(p.key),
-  );
+  const incoming = incomingLikes;
   const sent = sentLikes.filter((p) => !matchedKeys.has(p.key));
   const list = tab === "incoming" ? incoming : sent;
 
-
   const decide = (p: TradeProposal, d: "accept" | "pass") => {
-    if (d === "pass") return void swipe(p, "no");
-    acceptLike(p);
-    flash(`You accepted ${userName(p.them.userId)}'s like. Negotiate the details in Trades.`);
-  };
-  const reply = (p: TradeProposal) => {
-    const r = simulateReply(p);
-    flash(r === "accepted" ? `${userName(p.them.userId)} accepted your like. Negotiate in Trades.` : `${userName(p.them.userId)} passed on this one.`);
+    answerLike(p, d);
+    if (d === "accept") flash(`You accepted ${userName(p.them.userId)}'s like. Negotiate the details in Trades.`);
   };
   const flash = (m: string) => {
     setToast(m);
@@ -46,7 +38,7 @@ export function Likes() {
         <div className="row" style={{ justifyContent: "space-between" }}>
           <div>
             <h1>Likes</h1>
-            <div className="subtle">Tap a card to flip it to its scorecard. Accept a like to start negotiating in Trades.</div>
+            <div className="subtle">Your inbox. Collectors who liked one of your {plugin.viz.itemNounPlural} show up here: accept to start negotiating in Trades, or pass.</div>
           </div>
           <div className="modes tabs" role="tablist" aria-label="Likes">
             <button role="tab" className="mode" aria-checked={tab === "incoming"} aria-selected={tab === "incoming"} onClick={() => setTab("incoming")}>
@@ -61,22 +53,24 @@ export function Likes() {
 
       {list.length === 0 ? (
         <section className="card empty">
-          <h2>{tab === "incoming" ? "No new likes" : "Nothing pending"}</h2>
+          <h2>{tab === "incoming" ? "No likes yet" : "Nothing pending"}</h2>
           <p className="muted">
             {tab === "incoming"
-              ? "Mark more bottles as open to trade, or check back later."
-              : <>Like a {plugin.viz.itemNoun} or a trade in <Link href="/">Discover</Link>. Likes wait here until the other collector answers.</>}
+              ? <>When another collector likes one of your {plugin.viz.itemNounPlural}, it lands here for you to accept or pass. Meanwhile, explore in <Link href="/">Discover</Link>.</>
+              : <>Like a {plugin.viz.itemNoun} in <Link href="/">Discover</Link>. Your like waits here until that collector accepts or passes.</>}
           </p>
         </section>
       ) : (
         <div className="like-grid">
           {list.map((p) => (
+            <div key={p.key} className="like-item">
             <LikeCard
-              key={p.key}
               proposal={p}
               viewerId={viewerId}
               direction={tab}
-              actions={
+            />
+            <div className="row like-item-actions">
+              {
                 tab === "incoming" ? (
                   <>
                     <button className="btn" onClick={() => decide(p, "pass")}>✕ Pass</button>
@@ -84,11 +78,16 @@ export function Likes() {
                   </>
                 ) : (
                   <>
-                    <button className="btn" onClick={() => reply(p)} title="Demo: have them answer now">Simulate reply</button>
+                    <span className="subtle">Waiting for {userName(p.them.userId)}</span>
+                    {/* Demo: every account is on this device, so you can answer as them. */}
+                    <button className="btn" onClick={() => setViewerId(p.them.userId)} title={`Switch "Viewing as" to ${userName(p.them.userId)} to see and answer this like`}>
+                      View as {userName(p.them.userId).split(" ")[0]}
+                    </button>
                   </>
                 )
               }
-            />
+            </div>
+            </div>
           ))}
         </div>
       )}

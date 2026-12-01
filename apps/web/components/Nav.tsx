@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useMemo } from "react";
-import { incomingLikesFor, users } from "@/lib/engine";
+import { users } from "@/lib/engine";
 import { useStore } from "@/lib/store";
 
 const LINKS = [
@@ -16,11 +15,8 @@ const LINKS = [
 
 export function Nav() {
   const path = usePathname();
-  const { viewerId, setViewerId, matches, mode, swiped, inventoryVersion, saveError, notice } = useStore();
-  const likeCount = useMemo(() => {
-    const matched = new Set(matches.map((m) => m.proposal.key));
-    return incomingLikesFor(viewerId, { mode }).filter((p) => !swiped.has(p.key) && !matched.has(p.key)).length;
-  }, [viewerId, mode, swiped, matches, inventoryVersion]);
+  const { viewerId, setViewerId, matches, incomingLikes, saveError, notice } = useStore();
+  const likeCount = incomingLikes.length;
   // Trades waiting on this user: theirs, and not finished or dead.
   const activeTrades = matches.filter(
     (m) =>
@@ -36,7 +32,7 @@ export function Nav() {
           <Link key={l.href} href={l.href} aria-current={path === l.href ? "page" : undefined}>
             {l.label}
             {l.href === "/trades" && activeTrades > 0 && <span className="count">{activeTrades}</span>}
-            {l.href === "/likes" && likeCount > 0 && <span className="count">{likeCount}</span>}
+            {l.href === "/likes" && likeCount > 0 && <span className="count count-likes">{likeCount}</span>}
           </Link>
         ))}
       </nav>

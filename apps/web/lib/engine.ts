@@ -87,30 +87,6 @@ export function feedFor(userId: string, opts: { mode: RecommendationMode; offerI
 }
 
 /**
- * Simulated counterpart: someone "likes" a trade when its Trade Compatibility
- * Score for them is at least this high (about the top 30% of proposals in
- * every mode). In production their swipe arrives from their own feed.
- */
-export const COUNTERPART_YES_THRESHOLD = 0.6;
-
-/**
- * Hinge-style "Liked you": collectors who'd swipe yes on trading their
- * bottle for one of yours, best for them first. One card per bottle they offer.
- */
-export function incomingLikesFor(userId: string, opts: { mode: RecommendationMode }) {
-  return findTrades({ plugin, catalog, comps, itemsByUser: inventory, viewerId: userId, mode: opts.mode, limit: 500 })
-    .filter((p) => p.them.compatibility.score >= COUNTERPART_YES_THRESHOLD)
-    .sort((a, b) => b.them.compatibility.score - a.them.compatibility.score)
-    // At most 2 cards per collector, so the list shows people, not one heavy lister.
-    .filter(((seen) => (p: { them: { userId: string } }) => {
-      const n = seen.get(p.them.userId) ?? 0;
-      seen.set(p.them.userId, n + 1);
-      return n < 2;
-    })(new Map<string, number>()))
-    .slice(0, 12);
-}
-
-/**
  * The proposal for one specific pairing (my bottle for their bottle), e.g.
  * when someone liked a bottle and the trade's offered bottle changes.
  */

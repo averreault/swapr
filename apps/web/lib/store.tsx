@@ -12,7 +12,7 @@ import {
 } from "@qzips/core";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { itemToRow, rowToItem, type InventoryRow } from "./category";
-import { COUNTERPART_YES_THRESHOLD, proposalFor, seedInventory, seedRows, setInventory, userName } from "./engine";
+import { proposalFor, seedInventory, seedRows, setInventory } from "./engine";
 import { connect, type Backend, type StoredSwipe, type StoredTrade } from "./persistence";
 
 export type MatchRecord = StoredTrade;
@@ -41,10 +41,13 @@ interface Store {
   sentLikes: LikedProposal[];
   /** Discover: like (bottle or trade) or pass. A like waits for the other person. */
   swipe(p: TradeProposal, decision: "yes" | "no", kind?: LikeKind): "pending" | "passed";
-  /** Likes: accept someone's like. Starts the negotiation in Trades. */
-  acceptLike(p: TradeProposal): void;
-  /** Demo: have the other collector answer a pending like now. */
-  simulateReply(p: TradeProposal): "accepted" | "declined";
+  /**
+   * Likes inbox: real likes other collectors sent for the viewer's bottles,
+   * from the viewer's side (me = the bottle they want from you).
+   */
+  incomingLikes: LikedProposal[];
+  /** Answer a like in your inbox. Accept opens the negotiation in Trades. */
+  answerLike(p: TradeProposal, decision: "accept" | "pass"): void;
   /** Trades: offer a different bottle of mine (before any offer is made). */
   changeMyBottle(tradeId: string, myItemId: string): string | null;
   /** One-line message for the toast (likes accepted, etc). */
@@ -167,6 +170,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [mySwipes, matchedKeys, swipes, viewerId],
   );
 
+  // Real likes others sent for my bottles that I haven't answered yet.
+  const incomingLikes = useMemo(() => {
+    const answered = new Set(swipes.filter((s) => s.userId === viewerId).map((s) => s.proposalKey));
+    return swipes
+      .filter(
+        (s) =>
+          s.decision === "yes" &&
+          !s.simulated &&
+          s.userId !== viewerId &&
+          s.proposal?.them.userId === viewerId &&
+          !answered.has(s.proposalKey) &&
+          !matchedKeys.has(s.proposalKey),
+      )
+      .map((s) => {
+        const p = s.proposal!;
+        // Their like is stored from their side; mirror it so "me" is the viewer.
+        return { ...p, me: p.them, them: p.me, suggestedCash: -p.suggestedCash } as LikedProposal;
+      })
+      .reverse();
+  }, [swipes, viewerId, matchedKeys]);
+
   const [notice, setNoticeRaw] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const setNotice = useCallback((m: string | null) => {
@@ -211,42 +235,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     ...extra,
   });
 
-  const theyWouldAccept = (p: TradeProposal) => p.them.compatibility.score >= COUNTERPART_YES_THRESHOLD;
-
-  const simulateReply: Store["simulateReply"] = useCallback(
-    (p) => {
-      const name = p.them.userId;
-      if (theyWouldAccept(p)) {
-        record([swipeRecord(name, p, "yes", p.them.compatibility.score, { simulated: true })]);
-        openTrade(p, viewerId, name);
-        return "accepted";
-      }
-      record([swipeRecord(name, p, "no", p.them.compatibility.score, { simulated: true })]);
-      return "declined";
-    },
-    [record, openTrade, viewerId],
-  );
 
   const swipe: Store["swipe"] = useCallback(
     (p, decision, kind = "trade") => {
       const liked: LikedProposal = { ...p, likeKind: kind };
       record([swipeRecord(viewerId, p, decision, p.me.compatibility.score, { proposal: decision === "yes" ? liked : undefined })]);
       if (decision === "no") return "passed";
-      // The like waits in "You liked" until the other collector accepts it
-      // (simulateReply in the demo). Nothing is auto-approved.
+      // The like goes to the other collector's inbox (Likes > Liked you).
+      // Nothing happens until they accept it; nothing is auto-approved.
       return "pending";
     },
-    [viewerId, record, openTrade, setNotice],
+    [viewerId, record],
   );
 
-  const acceptLike: Store["acceptLike"] = useCallback(
-    (p) => {
-      // They liked first (simulated), you accept: both said yes.
-      record([
-        swipeRecord(p.them.userId, p, "yes", p.them.compatibility.score, { simulated: true }),
-        swipeRecord(viewerId, p, "yes", p.me.compatibility.score, { proposal: p }),
-      ]);
-      openTrade(p, viewerId, p.them.userId);
+  const answerLike: Store["answerLike"] = useCallback(
+    (p, decision) => {
+      record([swipeRecord(viewerId, p, decision === "accept" ? "yes" : "no", p.me.compatibility.score, { proposal: decision === "accept" ? p : undefined })]);
+      // Both said yes: the negotiation opens in Trades for both of you.
+      if (decision === "accept") openTrade(p, viewerId, p.them.userId);
     },
     [record, openTrade, viewerId],
   );
@@ -380,8 +386,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     swiped,
     sentLikes,
     swipe,
-    acceptLike,
-    simulateReply,
+    incomingLikes,
+    answerLike,
     changeMyBottle,
     notice,
     setNotice,

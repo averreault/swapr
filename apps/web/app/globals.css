@@ -542,10 +542,7 @@ h3 .info-btn { vertical-align: 2px; }
 /* Why this trade: pros with plus icons */
 .pros { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 18px; }
 .pros li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
-.pro-icon {
-  flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
-  background: var(--theirs); color: #fff; font-weight: 800; font-size: 15px; line-height: 1; margin-top: 1px;
-}
+.pro-icon { flex: none; width: 14px; text-align: center; color: var(--theirs); font-weight: 800; font-size: 18px; line-height: 1.1; }
 
 .like-flip.auto-flip, .like-flip.auto-flip.flipped { height: auto; }
 .like-flip .face.front .face-content .swatch { height: 300px; }
@@ -555,3 +552,12 @@ h3 .info-btn { vertical-align: 2px; }
 
 /* fit graph now sits above the notes: separator below it instead of above */
 .scorecard .fit-radar { border-top: 0; padding-top: 2px; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-top: 0; }
+
+/* breathing room between the notes and the retail price */
+.scorecard .retail-line { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+/* Likes notification bubble: orange */
+.nav .count.count-likes { background: #e8590c; color: #fff; }
+
+.like-item { display: flex; flex-direction: column; gap: 10px; }
+.like-item-actions { justify-content: space-between; flex-wrap: nowrap; }
+.like-item-actions .btn { white-space: nowrap; }
