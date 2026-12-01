@@ -1,0 +1,19 @@
+{
+  "name": "qzips",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @qzips/web",
+    "build": "npm run build -w @qzips/web",
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/core && tsc -p packages/category-fragrance && npm run typecheck -w @qzips/web"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}
