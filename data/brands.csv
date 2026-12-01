@@ -1,0 +1,21 @@
+brand_id,brand_name,country_origin,brand_tier,brand_domain,trust_score
+1,Dior,France,designer,dior.com,96.2
+2,Issey Miyake,Japan,designer,isseymiyake.com,80.2
+3,Versace,Italy,designer,versace.com,85.5
+4,Yves Saint Laurent,France,designer,yslbeauty.com,89.3
+5,Le Labo,United States,niche,lelabofragrances.com,70.8
+6,Creed,France,niche,creedboutique.com,89.4
+7,Lattafa,United Arab Emirates,clone,lattafa.com,68.6
+8,Maison Francis Kurkdjian,France,niche,franciskurkdjian.com,83.8
+9,Valentino,Italy,designer,valentino.com,85.4
+10,CHANEL,France,designer,chanel.com,92.9
+11,Burberry,United Kingdom,designer,burberry.com,76.1
+12,Viktor & Rolf,Netherlands,designer,viktor-rolf.com,87.3
+13,Carolina Herrera,United States,designer,carolinaherrera.com,81.8
+14,Zara,Spain,clone,zara.com,42.4
+15,Nautica,United States,designer,nautica.com,69.7
+16,Michael Malul,United Kingdom,indie,michaelmalul.com,36.9
+17,Patek Maison,United Arab Emirates,indie,patekmaison.com,22.5
+18,Ariana Grande,United States,celebrity,arianagrandefragrances.com,65.1
+19,Amouage,Oman,niche,amouage.com,81.0
+20,Comme des Garcons,Japan,niche,comme-des-garcons-parfum.com,71.6
