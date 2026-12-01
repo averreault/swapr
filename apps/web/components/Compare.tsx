@@ -1,0 +1,163 @@
+"use client";
+
+import { certaintyFor, readDistribution, readTagGroups, type DistributionFeature, type WeightedSetFeature } from "@qzips/core";
+import { useMemo, useState } from "react";
+import { itemSubtitle, labelFor, plugin } from "@/lib/category";
+import { catalog, compareEntries, entries } from "@/lib/engine";
+import { SimilarityBars } from "./TradeInsight";
+import { AccordRadar } from "./viz/AccordRadar";
+import { ScentMap } from "./viz/ScentMap";
+import { SeasonWheel } from "./viz/SeasonWheel";
+
+const radarSpec = plugin.features.find((f) => f.key === plugin.viz.radarFeature) as WeightedSetFeature;
+const wheelSpec = plugin.features.find((f) => f.key === plugin.viz.wheelFeatures[0]) as DistributionFeature;
+const sorted = [...entries].sort((a, b) => a.name.localeCompare(b.name));
+
+/**
+ * Head-to-head comparison of any two catalog items, plus nearest neighbors.
+ * Pick from the dropdowns or click dots on the map (fills A, then B).
+ */
+export function Compare() {
+  const [a, setA] = useState("creed-aventus");
+  const [b, setB] = useState("cdnim");
+  const [next, setNext] = useState<"a" | "b">("a");
+  const A = catalog.get(a)!;
+  const B = catalog.get(b)!;
+  const sim = useMemo(() => compareEntries(A, B), [A, B]);
+
+  const neighbors = useMemo(
+    () =>
+      entries
+        .filter((e) => e.id !== a)
+        .map((e) => ({ e, s: compareEntries(A, e).overall }))
+        .sort((x, y) => y.s - x.s)
+        .slice(0, 6),
+    [A, a],
+  );
+
+  const pick = (id: string) => {
+    if (next === "a") { if (id !== b) setA(id); setNext("b"); }
+    else { if (id !== a) setB(id); setNext("a"); }
+  };
+
+  const selector = (value: string, set: (v: string) => void, color: string, label: string) => (
+    <label className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+      <span className="key" style={{ background: color, width: 12, height: 12 }} />
+      <span className="sr-only">{label}</span>
+      <select value={value} onChange={(e) => set(e.target.value)} style={{ maxWidth: "100%" }}>
+        {sorted.map((e) => <option key={e.id} value={e.id}>{e.name} — {e.brand}</option>)}
+      </select>
+    </label>
+  );
+
+  const perUnit = (e: typeof A) => e.retailPrice / e.retailSize;
+  const groups = plugin.features.find((f) => f.kind === "tags" && f.groups)?.key;
+
+  return (
+    <div className="stack">
+      <section className="card">
+        <div className="grid-2" style={{ alignItems: "end" }}>
+          <div className="stack" style={{ gap: 8 }}>
+            <div className="eyebrow">Compare two</div>
+            {selector(a, setA, "var(--mine)", "First item")}
+            {selector(b, setB, "var(--theirs)", "Second item")}
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <div className="eyebrow">Overall similarity</div>
+            <h1 className="tabular" style={{ fontSize: 44 }}>{Math.round(sim.overall * 100)}%</h1>
+            <div className="subtle">
+              {perUnit(B) < perUnit(A) * 0.6 && sim.overall > 0.7
+                ? `${B.name} is a close, much cheaper alternative`
+                : sim.overall > 0.75 ? "Very similar" : sim.overall > 0.55 ? "Related" : "Quite different"}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid-2">
+        <section className="card">
+          <div className="card-title"><h3>Map</h3><span className="subtle">Click a dot to set {next === "a" ? "the blue" : "the orange"} pick</span></div>
+          <ScentMap mine={[a]} incoming={[b]} labelIds={[a, b]} territory={false} onSelect={pick} legend={{ mine: A.name, incoming: B.name }} />
+        </section>
+        <section className="card">
+          <div className="card-title"><h3>Accords</h3></div>
+          <AccordRadar
+            axes={radarSpec.vocabulary}
+            labelFor={(x) => labelFor(radarSpec.key, x)}
+            series={[
+              { id: "a", label: A.name, color: "var(--mine)", values: (A.features[radarSpec.key] ?? {}) as Record<string, number>, area: true },
+              { id: "b", label: B.name, color: "var(--theirs)", values: (B.features[radarSpec.key] ?? {}) as Record<string, number> },
+            ]}
+            normalize={false}
+          />
+        </section>
+      </div>
+
+      <div className="grid-3">
+        <section className="card">
+          <div className="card-title"><h3>{labelFor(wheelSpec.key)}</h3></div>
+          <SeasonWheel
+            categories={wheelSpec.categories}
+            labelFor={(c) => labelFor(wheelSpec.key, c)}
+            mine={readDistribution(A, wheelSpec)}
+            theirs={readDistribution(B, wheelSpec)}
+            mineLabel={A.name}
+            theirsLabel={B.name}
+          />
+        </section>
+        <section className="card">
+          <div className="card-title"><h3>Similarity by feature</h3></div>
+          <SimilarityBars byFeature={sim.byFeature} />
+          <table className="data" style={{ marginTop: 14 }}>
+            <thead><tr><th /><th>{A.name}</th><th>{B.name}</th></tr></thead>
+            <tbody>
+              <tr><td className="subtle">Retail / {plugin.valuation.unit}</td><td className="tabular">${perUnit(A).toFixed(2)}</td><td className="tabular">${perUnit(B).toFixed(2)}</td></tr>
+              <tr><td className="subtle">Type</td><td>{itemSubtitle(A.meta)}</td><td>{itemSubtitle(B.meta)}</td></tr>
+              <tr><td className="subtle">Rating</td><td className="tabular">{A.meta?.rating} ({A.dataPoints.toLocaleString()})</td><td className="tabular">{B.meta?.rating} ({B.dataPoints.toLocaleString()})</td></tr>
+              <tr><td className="subtle">Data grade</td><td>{certaintyFor(A).grade}</td><td>{certaintyFor(B).grade}</td></tr>
+            </tbody>
+          </table>
+        </section>
+        <section className="card">
+          <div className="card-title"><h3>Most similar to {A.name}</h3></div>
+          <table className="data">
+            <tbody>
+              {neighbors.map(({ e, s }) => (
+                <tr key={e.id} onClick={() => setB(e.id)} style={{ cursor: "pointer" }}>
+                  <td><b>{e.name}</b><div className="subtle">{e.brand}{perUnit(e) < perUnit(A) * 0.6 ? " · much cheaper" : ""}</div></td>
+                  <td className="tabular" style={{ textAlign: "right" }}>{Math.round(s * 100)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      </div>
+
+      {groups && (
+        <section className="card">
+          <div className="card-title"><h3>{labelFor(groups)} side by side</h3><span className="subtle"><span className="key" style={{ background: "var(--ink)" }} />bold = shared</span></div>
+          <div style={{ overflowX: "auto" }}>
+            <table className="data">
+              <thead><tr><th /><th>{A.name}</th><th>{B.name}</th></tr></thead>
+              <tbody>
+                {(plugin.features.find((f) => f.key === groups) as { groups: readonly string[] }).groups.map((g) => {
+                  const ga = readTagGroups(A, groups)[g] ?? [];
+                  const gb = readTagGroups(B, groups)[g] ?? [];
+                  const all = new Set([...Object.values(readTagGroups(A, groups)).flat()]);
+                  const allB = new Set([...Object.values(readTagGroups(B, groups)).flat()]);
+                  return (
+                    <tr key={g}>
+                      <td className="subtle" style={{ textTransform: "capitalize" }}>{g}</td>
+                      <td>{ga.map((n, i) => <span key={n}>{i ? ", " : ""}{allB.has(n) ? <b>{n}</b> : n}</span>)}</td>
+                      <td>{gb.map((n, i) => <span key={n}>{i ? ", " : ""}{all.has(n) ? <b>{n}</b> : n}</span>)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

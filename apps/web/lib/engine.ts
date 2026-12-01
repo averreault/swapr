@@ -1,0 +1,86 @@
+/**
+ * Demo "backend": wires the core engine to the seed data in memory. In
+ * production these become API calls; the shapes returned stay the same.
+ */
+import {
+  buildProfile,
+  findTrades,
+  projectCatalog,
+  scoreCandidate,
+  similarity,
+  valueItem,
+  type CatalogEntry,
+  type OwnedItem,
+  type ResolvedItem,
+} from "@qzips/core";
+import { loadData, plugin } from "./category";
+
+const data = loadData();
+
+export const catalog = data.catalog;
+export const entries = data.entries;
+export const users = data.users;
+export const comps = data.comps;
+export const projection = projectCatalog(plugin, entries);
+export const pointById = new Map(projection.points.map((p) => [p.id, p]));
+const userById = new Map(users.map((u) => [u.id, u]));
+
+export const userName = (id: string) => userById.get(id)?.displayName ?? id;
+
+export function itemsOf(userId: string): OwnedItem[] {
+  return data.itemsByUser.get(userId) ?? [];
+}
+
+export function resolvedItemsOf(userId: string): ResolvedItem[] {
+  return itemsOf(userId).flatMap((item) => {
+    const entry = catalog.get(item.catalogId);
+    return entry ? [{ item, entry }] : [];
+  });
+}
+
+export function profileOf(userId: string) {
+  return buildProfile(plugin, resolvedItemsOf(userId));
+}
+
+export function valuationOf(item: OwnedItem) {
+  const entry = catalog.get(item.catalogId)!;
+  return valueItem(item, entry, comps, plugin.valuation);
+}
+
+export function feedFor(userId: string, opts: { explore: number; offerIds: string[] }) {
+  return findTrades({
+    plugin,
+    catalog,
+    comps,
+    itemsByUser: data.itemsByUser,
+    viewerId: userId,
+    offerItemIds: opts.offerIds,
+    explore: opts.explore,
+    limit: 25,
+  });
+}
+
+/** Catalog-wide recommendations (not limited to what's tradeable right now). */
+export function discoverFor(userId: string, explore: number, limit = 6) {
+  const items = resolvedItemsOf(userId);
+  const owned = new Set(items.map((r) => r.entry.id));
+  return entries
+    .filter((e) => !owned.has(e.id))
+    .map((e) => ({ entry: e, scores: scoreCandidate(plugin, items, e, { explore }) }))
+    .sort((a, b) => b.scores.recommendation - a.scores.recommendation)
+    .slice(0, limit);
+}
+
+export function compareEntries(a: CatalogEntry, b: CatalogEntry) {
+  return similarity(plugin, a, b);
+}
+
+/** Who on the platform has this item available to trade? */
+export function availableFrom(catalogId: string, exceptUser?: string) {
+  const out: { userId: string; item: OwnedItem }[] = [];
+  for (const [userId, items] of data.itemsByUser) {
+    if (userId === exceptUser) continue;
+    for (const item of items) if (item.catalogId === catalogId && item.availability !== "keep") out.push({ userId, item });
+  }
+  return out;
+}

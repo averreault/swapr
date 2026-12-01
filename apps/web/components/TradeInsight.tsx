@@ -1,0 +1,124 @@
+"use client";
+
+import { profileAfterTrade, type CollectionProfile, type DistributionFeature, type TradeProposal, type WeightedSetFeature } from "@qzips/core";
+import { readDistribution } from "@qzips/core";
+import { useMemo } from "react";
+import { labelFor, plugin } from "@/lib/category";
+import { catalog, profileOf, resolvedItemsOf, userName } from "@/lib/engine";
+import { AccordRadar } from "./viz/AccordRadar";
+import { ScentMap } from "./viz/ScentMap";
+import { SeasonWheel } from "./viz/SeasonWheel";
+
+const radarSpec = plugin.features.find((f) => f.key === plugin.viz.radarFeature) as WeightedSetFeature;
+const wheelSpec = plugin.features.find((f) => f.key === plugin.viz.wheelFeatures[0]) as DistributionFeature;
+
+function normalized(v: Readonly<Record<string, number>>) {
+  const max = Math.max(1e-6, ...Object.values(v));
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x / max]));
+}
+
+/** Plain-language summary of how the trade changes the shelf. */
+function explain(before: CollectionProfile, after: CollectionProfile): string[] {
+  const out: string[] = [];
+  const b = normalized(before.weightedSets[radarSpec.key] ?? {});
+  const a = normalized(after.weightedSets[radarSpec.key] ?? {});
+  const deltas = radarSpec.vocabulary.map((t) => ({ t, d: (a[t] ?? 0) - (b[t] ?? 0) })).sort((x, y) => y.d - x.d);
+  const gains = deltas.filter((d) => d.d > 0.08).slice(0, 2).map((d) => labelFor(radarSpec.key, d.t));
+  const losses = deltas.filter((d) => d.d < -0.08).slice(-2).map((d) => labelFor(radarSpec.key, d.t));
+  if (gains.length) out.push(`Adds ${gains.join(" and ")} to your shelf`);
+  if (losses.length) out.push(`Less ${losses.join(" and ")}`);
+  const sb = before.distributions[wheelSpec.key] ?? {};
+  const sa = after.distributions[wheelSpec.key] ?? {};
+  const best = wheelSpec.categories.map((c) => ({ c, d: (sa[c] ?? 0) - (sb[c] ?? 0) })).sort((x, y) => y.d - x.d)[0];
+  if (best && best.d > 0.02) {
+    const wasGap = (before.gaps[wheelSpec.key] ?? []).some((g) => g.category === best.c);
+    out.push(`${wasGap ? "Fills your" : "More"} ${labelFor(wheelSpec.key, best.c).toLowerCase()} ${wasGap ? "gap" : "coverage"} (+${Math.round(best.d * 100)} pts)`);
+  }
+  if (!out.length) out.push("A close swap: your shelf stays much the same");
+  return out;
+}
+
+export function TradeInsight({ proposal: p, viewerId }: { proposal: TradeProposal; viewerId: string }) {
+  const items = useMemo(() => resolvedItemsOf(viewerId), [viewerId]);
+  const before = useMemo(() => profileOf(viewerId), [viewerId]);
+  const after = useMemo(() => profileAfterTrade(plugin, items, p.me.gives, p.them.gives), [items, p]);
+  const incoming = p.them.gives.entry;
+  const lines = explain(before, after);
+  const nearest = p.me.receivesScores.nearest;
+  const nearestEntry = nearest ? catalog.get(nearest.catalogId) : undefined;
+
+  return (
+    <div className="stack">
+      <section className="card">
+        <div className="card-title">
+          <div>
+            <div className="eyebrow">Why this trade</div>
+            <h2>{p.me.gives.entry.name} → {incoming.name}</h2>
+          </div>
+        </div>
+        <ul style={{ margin: "0 0 12px", paddingLeft: 18 }}>
+          {lines.map((l) => <li key={l}>{l}</li>)}
+          <li className="muted">
+            {userName(p.them.userId)} scores your {p.me.gives.entry.name} at {Math.round(p.them.receivesScores.recommendation * 100)} for their shelf
+          </li>
+        </ul>
+        <ScentMap mine={items.map((r) => r.entry.id)} leaving={p.me.gives.entry.id} incoming={[incoming.id]} />
+      </section>
+
+      <div className="grid-2">
+        <section className="card">
+          <div className="card-title"><h3>Accord profile</h3></div>
+          <AccordRadar
+            axes={radarSpec.vocabulary}
+            labelFor={(a) => labelFor(radarSpec.key, a)}
+            series={[
+              { id: "now", label: "Your shelf now", color: "var(--mine)", values: before.weightedSets[radarSpec.key] ?? {}, area: true },
+              { id: "in", label: incoming.name, color: "var(--theirs)", values: (incoming.features[radarSpec.key] ?? {}) as Record<string, number> },
+              { id: "after", label: "After trade", color: "var(--after)", values: after.weightedSets[radarSpec.key] ?? {} },
+            ]}
+          />
+        </section>
+        <section className="card">
+          <div className="card-title"><h3>{labelFor(wheelSpec.key)} coverage</h3></div>
+          <SeasonWheel
+            categories={wheelSpec.categories}
+            labelFor={(c) => labelFor(wheelSpec.key, c)}
+            mine={before.distributions[wheelSpec.key] ?? {}}
+            theirs={readDistribution(incoming, wheelSpec)}
+            after={after.distributions[wheelSpec.key]}
+            gaps={(before.gaps[wheelSpec.key] ?? []).map((g) => g.category)}
+            theirsLabel={incoming.name}
+          />
+        </section>
+      </div>
+
+      {nearest && nearestEntry && (
+        <section className="card">
+          <div className="card-title">
+            <h3>Compared with your closest bottle, {nearestEntry.name}</h3>
+            <span className="subtle tabular">{Math.round(nearest.similarity.overall * 100)}% overall</span>
+          </div>
+          <SimilarityBars byFeature={nearest.similarity.byFeature} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+export function SimilarityBars({ byFeature }: { byFeature: Record<string, number> }) {
+  return (
+    <table className="data">
+      <tbody>
+        {plugin.features.map((f) => (
+          <tr key={f.key}>
+            <td style={{ width: 130 }}>{f.label}</td>
+            <td>
+              <div className="bar-track"><div className="bar-fill" style={{ width: `${Math.round((byFeature[f.key] ?? 0) * 100)}%` }} /></div>
+            </td>
+            <td className="tabular" style={{ width: 48, textAlign: "right" }}>{Math.round((byFeature[f.key] ?? 0) * 100)}%</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
