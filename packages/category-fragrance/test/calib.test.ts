@@ -4,7 +4,7 @@ import { fragrancePlugin, loadSeed } from "../src";
 
 it.skipIf(!process.env.CALIB)("dump scores", () => {
   const s = loadSeed();
-  for (const uid of ["u-avery", "u-jordan", "u-sam"]) for (const mode of ["familiar", "balanced", "discovery"] as const) {
+  for (const uid of ["1", "6", "13"]) for (const mode of ["familiar", "balanced", "discovery"] as const) {
     const t = findTrades({ mode, plugin: fragrancePlugin, catalog: s.catalog, comps: s.comps, itemsByUser: s.itemsByUser, viewerId: uid, limit: 8 });
     console.log(uid, mode);
     for (const x of t) {

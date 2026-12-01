@@ -67,8 +67,9 @@ export interface CollectionRow {
   user_valuation: number | null;
   trade_status: TradeStatus;
   /**
-   * PROPOSED column (not in v1 schema): how much the owner likes the bottle,
-   * 1..5. The taste profile needs it; null is treated as neutral (3).
+   * PROPOSED column (not in collection.csv yet): how much the owner likes the
+   * bottle, 1..5. The taste profile needs it. When null, the adapter infers
+   * it from trade_status (see inferRating).
    */
   user_rating?: number | null;
 }

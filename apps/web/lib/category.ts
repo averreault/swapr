@@ -7,12 +7,10 @@ import {
   ACCORD_LABELS,
   fragrancePlugin,
   loadSeed,
-  personaTagline,
 } from "@qzips/category-fragrance";
 
 export const plugin = fragrancePlugin;
 export const loadData = loadSeed;
-export const tagline = personaTagline;
 
 const CATEGORY_LABELS: Record<string, Record<string, string>> = {
   accords: ACCORD_LABELS,

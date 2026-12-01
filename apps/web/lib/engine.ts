@@ -14,7 +14,7 @@ import {
   type RecommendationMode,
   type ResolvedItem,
 } from "@qzips/core";
-import { loadData, plugin } from "./category";
+import { labelFor, loadData, plugin } from "./category";
 
 const data = loadData();
 
@@ -27,6 +27,17 @@ export const pointById = new Map(projection.points.map((p) => [p.id, p]));
 const userById = new Map(users.map((u) => [u.id, u]));
 
 export const userName = (id: string) => userById.get(id)?.displayName ?? id;
+
+/** One-line taste summary, e.g. "Woody · Amber, mostly fall". */
+export function tasteSummary(userId: string): string {
+  const p = profileOf(userId);
+  const accords = p.weightedSets[plugin.viz.radarFeature] ?? {};
+  const top = Object.entries(accords).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => labelFor(plugin.viz.radarFeature, k));
+  const wheel = plugin.viz.wheelFeatures[0];
+  const dist = wheel ? p.distributions[wheel] ?? {} : {};
+  const [season] = Object.entries(dist).sort((a, b) => b[1] - a[1])[0] ?? [];
+  return `${top.join(" · ")}${season && wheel ? `, mostly ${labelFor(wheel, season).toLowerCase()}` : ""}`;
+}
 
 export function itemsOf(userId: string): OwnedItem[] {
   return data.itemsByUser.get(userId) ?? [];

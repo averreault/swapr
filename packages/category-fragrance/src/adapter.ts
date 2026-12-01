@@ -61,8 +61,15 @@ export function toCatalogEntry(f: FragranceRow, brand: BrandRow | undefined, war
 
 const STATUS = { want: "want-to-trade", open: "open-to-trade", not_available: "keep" } as const;
 
+/**
+ * Stand-in until collection.user_rating exists: keeping a bottle suggests you
+ * like it; wanting to trade it away suggests you're bored of it (the plan's
+ * own definition of "want").
+ */
+export const INFERRED_RATING = { not_available: 4, open: 3, want: 2 } as const;
+
 export function toOwnedItem(c: CollectionRow): OwnedItem {
-  const r = c.user_rating;
+  const r = c.user_rating ?? INFERRED_RATING[c.trade_status];
   return {
     id: c.bottle_id,
     ownerId: c.user_id,

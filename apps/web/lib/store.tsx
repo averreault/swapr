@@ -42,7 +42,7 @@ const Ctx = createContext<Store | null>(null);
 const COUNTERPART_YES_THRESHOLD = 0.4;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [viewerId, setViewerIdRaw] = useState("u-avery");
+  const [viewerId, setViewerIdRaw] = useState("1");
   const [mode, setMode] = useState<RecommendationMode>("balanced");
   const [offerIds, setOfferIds] = useState<string[]>([]);
   const [swipedByUser, setSwipedByUser] = useState<Record<string, string[]>>({});

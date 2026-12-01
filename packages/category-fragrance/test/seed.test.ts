@@ -23,6 +23,14 @@ describe("fragrance catalog (data/*.csv)", () => {
   it("loads every row from the CSVs", () => {
     expect(seed.entries).toHaveLength(68);
     expect(seed.rows.brands).toHaveLength(20);
+    expect(seed.users).toHaveLength(20);
+    expect([...seed.itemsByUser.values()].flat()).toHaveLength(115);
+  });
+
+  it("infers a rating from trade_status while user_rating is missing", () => {
+    const items = seed.itemsByUser.get("1")!;
+    expect(items.find((i) => i.availability === "want-to-trade")!.rating).toBe(2);
+    expect(seed.itemsByUser.get("3")!.find((i) => i.availability === "keep")!.rating).toBe(4);
   });
 
   it("maps every note to an accord", () => {
@@ -48,8 +56,8 @@ describe("fragrance catalog (data/*.csv)", () => {
 });
 
 describe("profiles and scoring", () => {
-  it("finds Avery's summer gap", () => {
-    const p = buildProfile(fragrancePlugin, resolved("u-avery"));
+  it("finds phineas_flynn's summer gap", () => {
+    const p = buildProfile(fragrancePlugin, resolved("1"));
     expect(p.gaps.seasons!.map((g) => g.category)).toContain("summer");
   });
 
@@ -62,22 +70,28 @@ describe("profiles and scoring", () => {
   });
 
   it("measures similarity against overall taste, not a single bottle", () => {
-    const items = resolved("u-avery"); // winter, spicy, sweet
-    const warm = scoreCandidate(fragrancePlugin, items, byName("Spicebomb Extreme"), { excludeItemIds: ["u-avery-b1"] });
-    const fresh = scoreCandidate(fragrancePlugin, items, byName("Nautica Voyage"));
+    // Controlled shelf: three loved warm ambers, one disliked aquatic.
+    const shelf = (
+      [["Grand Soir", 5], ["Khamrah", 5], ["Spicebomb Extreme", 4], ["Nautica Voyage", 1]] as const
+    ).map(([name, rating], i) => ({
+      entry: byName(name),
+      item: { id: `t${i}`, ownerId: "t", catalogId: byName(name).id, size: 100, fill: 0.8, rating, availability: "open-to-trade" as const },
+    }));
+    const warm = scoreCandidate(fragrancePlugin, shelf, byName("Spicebomb"));
+    const fresh = scoreCandidate(fragrancePlugin, shelf, byName("Nautica Blue"));
     expect(warm.similarity.overall).toBeGreaterThan(fresh.similarity.overall + 0.15);
   });
 
-  it("scores a summer scent as gap-filling and novel for a winter-only shelf", () => {
-    const items = resolved("u-avery");
+  it("scores a summer scent as gap-filling and novel for a shelf with a summer gap", () => {
+    const items = resolved("1");
     const summer = scoreCandidate(fragrancePlugin, items, byName("Silver Mountain Water"));
-    const winter = scoreCandidate(fragrancePlugin, items, byName("Grand Soir"));
+    const winter = scoreCandidate(fragrancePlugin, items, byName("Spicebomb Extreme"));
     expect(summer.gapFill).toBeGreaterThan(winter.gapFill);
     expect(summer.novelty).toBeGreaterThan(winter.novelty);
   });
 
   it("modes rank differently: familiar picks close, discovery picks far", () => {
-    const items = resolved("u-avery");
+    const items = resolved("1");
     const owned = new Set(items.map((r) => r.entry.id));
     const top = (mode: (typeof RECOMMENDATION_MODES)[number]) =>
       seed.entries

@@ -6,7 +6,6 @@ export * from "./accords";
 export * from "./plugin";
 export * from "./rows";
 export * from "./adapter";
-export { personaTagline } from "./seed";
 
 /** Load the demo seed through the same adapters a DB-backed repo would use. */
 export function loadSeed() {
