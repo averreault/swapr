@@ -2,7 +2,7 @@
 
 import { profileAfterTrade, type CollectionProfile, type DistributionFeature, type TradeProposal, type WeightedSetFeature } from "@qzips/core";
 import { readDistribution } from "@qzips/core";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { labelFor, plugin } from "@/lib/category";
 import { catalog, profileOf, resolvedItemsOf, userName } from "@/lib/engine";
 import { useStore } from "@/lib/store";
@@ -39,7 +39,12 @@ function explain(before: CollectionProfile, after: CollectionProfile): string[] 
   return out;
 }
 
-export function TradeInsight({ proposal: p, viewerId }: { proposal: TradeProposal; viewerId: string }) {
+/**
+ * Why this trade: plain-language summary, then charts. `collapsible` shows
+ * only the summary until the user asks for the charts.
+ */
+export function TradeInsight({ proposal: p, viewerId, collapsible = false }: { proposal: TradeProposal; viewerId: string; collapsible?: boolean }) {
+  const [open, setOpen] = useState(!collapsible);
   const { inventoryVersion } = useStore();
   const items = useMemo(() => resolvedItemsOf(viewerId), [viewerId, inventoryVersion]);
   const before = useMemo(() => profileOf(viewerId), [viewerId, inventoryVersion]);
@@ -57,6 +62,11 @@ export function TradeInsight({ proposal: p, viewerId }: { proposal: TradeProposa
             <div className="eyebrow">Why this trade</div>
             <h2>{p.me.gives.entry.name} → {incoming.name}</h2>
           </div>
+          {collapsible && (
+            <button className="btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+              {open ? "Hide charts" : "Show full breakdown"}
+            </button>
+          )}
         </div>
         <ul style={{ margin: "0 0 12px", paddingLeft: 18 }}>
           {lines.map((l) => <li key={l}>{l}</li>)}
@@ -64,8 +74,9 @@ export function TradeInsight({ proposal: p, viewerId }: { proposal: TradeProposa
             Trade compatibility for {userName(p.them.userId)}: {Math.round(p.them.compatibility.score * 100)}% (preference {Math.round(p.them.compatibility.preference * 100)}, value {Math.round(p.them.compatibility.value * 100)}, discovery {Math.round(p.them.compatibility.discovery * 100)})
           </li>
         </ul>
-        <ScentMap mine={items.map((r) => r.entry.id)} leaving={p.me.gives.entry.id} incoming={[incoming.id]} />
+        {open && <ScentMap mine={items.map((r) => r.entry.id)} leaving={p.me.gives.entry.id} incoming={[incoming.id]} />}
       </section>
+      {open && <>
 
       <div className="grid-2">
         <section className="card">
@@ -104,6 +115,7 @@ export function TradeInsight({ proposal: p, viewerId }: { proposal: TradeProposa
         </div>
         <SimilarityBars byFeature={p.me.receivesScores.similarity.byFeature} />
       </section>
+      </>}
     </div>
   );
 }

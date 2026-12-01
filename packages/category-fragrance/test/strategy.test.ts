@@ -57,9 +57,47 @@ describe("Trade Compatibility Score", () => {
 
   it("ranks two-sided: the feed is ordered by the harmonic mean of both sides", () => {
     const trades = findTrades({ plugin: fragrancePlugin, catalog: seed.catalog, comps: seed.comps, itemsByUser: seed.itemsByUser, viewerId: "2", mode: "familiar", limit: 500 });
-    const best = trades[0]!;
     const h = (a: number, b: number) => (2 * a * b) / (a + b);
-    expect(best.mutualScore).toBeLessThanOrEqual(h(best.me.compatibility.score, best.them.compatibility.score) + 1e-9);
+    for (const t of trades) expect(t.mutualScore).toBeLessThanOrEqual(h(t.me.compatibility.score, t.them.compatibility.score) + 1e-9);
+  });
+});
+
+describe("modes give different feeds", () => {
+  const feed = (viewerId: string, mode: "familiar" | "discovery", offer?: string[]) =>
+    findTrades({ plugin: fragrancePlugin, catalog: seed.catalog, comps: seed.comps, itemsByUser: seed.itemsByUser, viewerId, mode, offerItemIds: offer, limit: 5 });
+
+  it("Familiar and Discovery rarely share their top pick", () => {
+    let same = 0, n = 0;
+    for (const u of seed.users) {
+      const f = feed(u.id, "familiar"), d = feed(u.id, "discovery");
+      if (!f.length) continue;
+      n++;
+      if (f[0]!.key === d[0]!.key) same++;
+    }
+    expect(same / n).toBeLessThan(0.15);
+  });
+
+  it("Familiar's picks are closer to your taste than Discovery's", () => {
+    for (const u of seed.users.slice(0, 10)) {
+      const mean = (ps: ReturnType<typeof feed>) => ps.reduce((a, p) => a + p.me.receivesScores.similarity.overall, 0) / ps.length;
+      expect(mean(feed(u.id, "familiar"))).toBeGreaterThan(mean(feed(u.id, "discovery")));
+    }
+  });
+
+  it("never shows the same fragrance twice in one feed, even from two owners", () => {
+    for (const u of seed.users) {
+      const ids = feed(u.id, "familiar").map((p) => p.them.gives.entry.id);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+  });
+
+  it("scores the other collector's side the same in every mode", () => {
+    const f = feed("1", "familiar", ["2"]).concat(feed("1", "discovery", ["2"]));
+    const byKey = new Map<string, number>();
+    for (const p of f) {
+      if (byKey.has(p.key)) expect(p.them.compatibility.score).toBeCloseTo(byKey.get(p.key)!);
+      byKey.set(p.key, p.them.compatibility.score);
+    }
   });
 });
 

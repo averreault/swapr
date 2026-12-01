@@ -79,6 +79,23 @@ function resolve(items: readonly OwnedItem[], catalog: ReadonlyMap<string, Catal
 const harmonic = (a: number, b: number) => (a + b > 0 ? (2 * a * b) / (a + b) : 0);
 
 /**
+ * How well an incoming item fits the mode's lane, as a ranking multiplier.
+ * Familiar wants items that are more familiar than new (preference above
+ * discovery); Discovery wants the opposite; Balanced wants the middle, where
+ * the two are about even.
+ * Off-lane trades are pushed down, not hidden, so a small shelf still gets a
+ * feed. Without this, a very fair trade tops every mode.
+ */
+export const LANE_PENALTY = 0.5;
+/** Balanced's lane: preference and discovery within this much of each other. */
+export const BALANCED_BAND = 0.1;
+export function laneFit(mode: RecommendationMode, s: Pick<CandidateScores, "preference" | "discovery">): number {
+  const gap = s.preference - s.discovery;
+  const lean = mode === "familiar" ? gap : mode === "discovery" ? -gap : BALANCED_BAND - Math.abs(gap);
+  return lean >= 0 ? 1 : Math.max(LANE_PENALTY, 1 + 3 * lean);
+}
+
+/**
  * Two-sided matcher (module 3). For every pair (my tradeable item, their
  * tradeable item) it scores the trade from both perspectives and only keeps
  * pairs that are good for both: the harmonic mean punishes one-sided deals.
@@ -124,9 +141,11 @@ export function findTrades(input: MatchInput): TradeProposal[] {
           mode: input.mode,
           excludeItemIds: [mine.item.id],
         });
-        // Score for them as if they've already given their item away.
+        // Score for them as if they've already given their item away. We don't
+        // know which mode they browse in, so their side is always Balanced:
+        // otherwise the viewer's mode would move both sides at once.
         const forThemAdj = scoreCandidate(plugin, theirItems, mine.entry, {
-          mode: input.mode,
+          mode: "balanced",
           excludeItemIds: [theirs.item.id],
         });
 
@@ -142,11 +161,12 @@ export function findTrades(input: MatchInput): TradeProposal[] {
         const mode = input.mode ?? "balanced";
         // Value Score = fairness: 1 when both bottles are worth the same.
         const myCompat = compatibilityScore(forMe, fairness, mode);
-        const theirCompat = compatibilityScore(forThemAdj, fairness, mode);
+        const theirCompat = compatibilityScore(forThemAdj, fairness, "balanced");
         const willingness =
           AVAILABILITY_BOOST[mine.item.availability] * AVAILABILITY_BOOST[theirs.item.availability];
         // Harmonic mean: a trade only ranks high when it's good for BOTH sides.
-        const mutualScore = harmonic(myCompat.score, theirCompat.score) * (0.85 + 0.15 * willingness);
+        const mutualScore =
+          harmonic(myCompat.score, theirCompat.score) * (0.85 + 0.15 * willingness) * laneFit(mode, forMe);
 
         const proposal: TradeProposal = {
           key: proposalKey(mine.item.id, theirs.item.id),
@@ -166,7 +186,7 @@ export function findTrades(input: MatchInput): TradeProposal[] {
 }
 
 /**
- * Greedy re-rank. Each incoming item appears once (its best pairing), and the
+ * Greedy re-rank. Each incoming product appears once (its best pairing), and the
  * feed doesn't ask you to give away the same item ten times in a row: each
  * prior use of an outgoing item discounts the next by 15%.
  */
@@ -180,8 +200,10 @@ function diversify(proposals: TradeProposal[], limit: number): TradeProposal[] {
     for (let i = 1; i < pool.length; i++) if (eff(pool[i]!) > eff(pool[bi]!)) bi = i;
     const [pick] = pool.splice(bi, 1);
     out.push(pick!);
+    // One card per incoming product: two people offering the same fragrance
+    // would otherwise show up as back-to-back duplicates.
     for (let i = pool.length - 1; i >= 0; i--)
-      if (pool[i]!.them.gives.item.id === pick!.them.gives.item.id) pool.splice(i, 1);
+      if (pool[i]!.them.gives.entry.id === pick!.them.gives.entry.id) pool.splice(i, 1);
     uses.set(pick!.me.gives.item.id, (uses.get(pick!.me.gives.item.id) ?? 0) + 1);
   }
   return out;

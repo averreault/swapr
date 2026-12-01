@@ -84,9 +84,18 @@ colorways. Valuation uses size elasticity 0, because a size 10 isn't
   | Discovery | 25% | 35% | 40% |
 
 - **Mutual score** (ranks the feed). The harmonic mean of both sides'
-  compatibility scores, × (0.85 + 0.15·willingness) for want vs. open. The
-  harmonic mean keeps one-sided deals low. A re-rank keeps the feed from
-  reusing the same outgoing bottle.
+  compatibility scores, × (0.85 + 0.15·willingness) for want vs. open, ×
+  the mode's **lane fit**. The harmonic mean keeps one-sided deals low.
+  - The other collector's side is always scored in Balanced (we don't know
+    their mode), so switching your mode only moves your side.
+  - **Lane fit** (`laneFit`): Familiar wants preference ≥ discovery,
+    Discovery wants discovery ≥ preference, Balanced wants them within 0.1.
+    Off-lane trades are multiplied down (to as little as 0.5), not hidden.
+    Without it a very fair trade tops every mode: on the seed data the
+    Familiar and Discovery feeds shared their top pick 38% of the time; with
+    it, 5%.
+  - A re-rank shows each fragrance once (even from two owners) and keeps the
+    feed from reusing the same outgoing bottle.
 - **Recommendation** above is still used for catalog-wide suggestions (My
   shelf "round out your shelf"), where there is no trade and so no Value.
 

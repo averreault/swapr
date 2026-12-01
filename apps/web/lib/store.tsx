@@ -212,6 +212,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!last) return;
     setSwipes((s) => s.filter((x) => x !== last));
     persist((b) => b.deleteSwipe(last.userId, last.proposalKey));
+    // Undoing a "yes" that matched also cancels the trade, if nobody has acted on it yet.
+    const m = matchesRef.current.find((x) => x.proposal.key === last.proposalKey && x.trade.state === "matched");
+    if (m) {
+      const cancelled = { ...m, trade: transition(m.trade, { type: "CANCEL" }) };
+      setMatches((ms) => ms.map((x) => (x.trade.id === m.trade.id ? cancelled : x)));
+      persist((b) => b.saveTrade(cancelled));
+    }
   }, [viewerId, persist]);
 
   const advance: Store["advance"] = useCallback(

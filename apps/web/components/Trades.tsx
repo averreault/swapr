@@ -34,17 +34,28 @@ const round5 = (v: number) => Math.round(v / 5) * 5;
 export function Trades() {
   const { matches, viewerId } = useStore();
   const mineOnly = matches.filter((m) => m.trade.partyA === viewerId || m.trade.partyB === viewerId);
+  // "No deal" stays up top: it still offers Back to matching.
+  const done = (m: MatchRecord) => ["completed", "cancelled"].includes(m.trade.state);
+  const active = mineOnly.filter((m) => !done(m));
+  const past = mineOnly.filter(done);
   return (
     <div className="stack">
-      <SuccessCard />
-      {mineOnly.length ? (
-        mineOnly.map((m) => <TradeRow key={m.trade.id} m={m} />)
-      ) : (
+      {active.map((m) => <TradeRow key={m.trade.id} m={m} />)}
+      {past.length > 0 && (
+        <details className="card">
+          <summary style={{ cursor: "pointer", fontWeight: 600 }}>Past trades · {past.length}</summary>
+          <div className="stack" style={{ marginTop: 14 }}>
+            {past.map((m) => <TradeRow key={m.trade.id} m={m} />)}
+          </div>
+        </details>
+      )}
+      {mineOnly.length ? null : (
         <section className="card empty">
           <h2>No matches yet</h2>
           <p className="muted">Swipe right on a proposal in <Link href="/">Discover</Link>. When the other collector says yes too, the trade shows up here.</p>
         </section>
       )}
+      <SuccessCard />
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { RECOMMENDATION_MODES } from "@qzips/core";
 import { MODE_COPY, plugin } from "@/lib/category";
 import { feedFor, resolvedItemsOf, userName } from "@/lib/engine";
 import { useStore } from "@/lib/store";
-import { TradeCard } from "./TradeCard";
+import { TradePair } from "./TradePair";
 import { TradeInsight } from "./TradeInsight";
 
 export function Discover() {
@@ -78,15 +78,15 @@ export function Discover() {
       </section>
 
       {current ? (
-        <div className="grid-discover">
-          <div className="stack" style={{ position: "sticky", top: 12 }}>
-            <TradeCard key={current.key} proposal={current} viewerId={viewerId} onDecide={decide} />
-            <div className="row" style={{ justifyContent: "space-between" }}>
-              <span className="subtle">{queue.length - 1} more proposals</span>
-              <button className="btn" onClick={undo} disabled={!canUndo}>↶ Undo</button>
-            </div>
+        <div className="stack discover-main">
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <span className="subtle">
+              Trade with <b style={{ color: "var(--ink)" }}>{userName(current.them.userId)}</b> · {queue.length - 1} more {queue.length === 2 ? "proposal" : "proposals"}
+            </span>
+            <button className="btn btn-sm" onClick={undo} disabled={!canUndo}>↶ Undo</button>
           </div>
-          <TradeInsight proposal={current} viewerId={viewerId} />
+          <TradePair key={current.key} proposal={current} viewerId={viewerId} onDecide={decide} />
+          <TradeInsight key={`i-${current.key}`} proposal={current} viewerId={viewerId} collapsible />
         </div>
       ) : (
         <section className="card empty">
