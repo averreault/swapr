@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MODE_COPY, plugin } from "@/lib/category";
 import { resolvedItemsOf, userName } from "@/lib/engine";
-import { likeKindOf, useStore, type MatchRecord } from "@/lib/store";
+import { useStore, type MatchRecord } from "@/lib/store";
 import { TradePair } from "./TradePair";
 
 const HAPPY_PATH: TradeState[] = ["matched", "negotiating", "agreed", "awaiting-inbound", "inspecting", "settling", "completed"];
@@ -243,7 +243,6 @@ function TradeRow({ m }: { m: MatchRecord }) {
           <h3>Your {mine.gives.entry.name} ⇄ their {theirs.gives.entry.name}</h3>
         </div>
         <span className="subtle tabular">
-          {likeKindOf(p) === "bottle" ? "Started from a bottle like · " : ""}
           {offerCash === null ? "no offer yet" : describe(offerCash)}
         </span>
       </div>

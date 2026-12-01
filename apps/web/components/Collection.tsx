@@ -4,7 +4,7 @@ import { type CatalogEntry, type DistributionFeature, type WeightedSetFeature } 
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { axisExtras, labelFor, plugin, seasonExtras } from "@/lib/category";
-import { entryMainSeasonDist, MainSeasonBadge, NotePyramid, TrustBadge } from "./Facts";
+import { BrandLine, dominantAccords, entryMainSeasonDist, MainSeasonBadge, NotePyramid, RatingLine } from "./Facts";
 import { ChartInfo } from "./TradeParts";
 import { availableFrom, bestProposalForTheirItem, discoverFor, profileOf, resolvedItemsOf, tasteSummary, userName, valuationOf } from "@/lib/engine";
 import { useStore } from "@/lib/store";
@@ -61,7 +61,14 @@ export function Collection() {
         <div className="stack">
           <section className="card">
             <div className="card-title"><h3>Accord profile</h3></div>
-            <AccordRadar {...axisExtras(radarSpec.key)} axes={radarSpec.vocabulary} labelFor={(a) => labelFor(radarSpec.key, a)} series={[{ id: "now", label: "Your shelf", color: "var(--mine)", values: accords, area: true }]} />
+            <AccordRadar
+              {...axisExtras(radarSpec.key)}
+              axes={radarSpec.vocabulary}
+              labelFor={(a) => labelFor(radarSpec.key, a)}
+              highlight={dominantAccords(accords)}
+              highlightLabel="Your dominant accords"
+              series={[{ id: "now", label: "Your shelf", color: "var(--mine)", values: accords, area: true }]}
+            />
           </section>
         </div>
       </div>
@@ -117,11 +124,12 @@ function RecOwners({ entry, owners, viewerId }: { entry: CatalogEntry; owners: R
   const { mode, swipe, swiped, setNotice } = useStore();
   return (
     <div className="rec-body">
-      <div className="facts-row" style={{ marginBottom: 8 }}>
-        <MainSeasonBadge dist={entryMainSeasonDist(entry)} />
-        <TrustBadge entry={entry} />
+      <div>
+        <BrandLine entry={entry} />
+        <RatingLine entry={entry} />
       </div>
-      <NotePyramid entry={entry} forUser={viewerId} compact />
+      <NotePyramid entry={entry} compact />
+      <div><MainSeasonBadge dist={entryMainSeasonDist(entry)} /></div>
       {owners.length === 0 ? (
         <p className="subtle" style={{ marginBottom: 0 }}>Nobody has this one up for trade right now.</p>
       ) : (

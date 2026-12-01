@@ -13,6 +13,7 @@
   --grid: #e6e2d8;
   --axis: #c9c4b7;
   --dot-muted: #c9c4b7;
+  --hl: #fff1a8; /* light-yellow highlight for dominant accords */
 
   /* chart series: validated (all-pairs, 3 slots) against --surface */
   --mine: #257de0;
@@ -47,6 +48,7 @@
     --grid: #2a2e3c;
     --axis: #3b4052;
     --dot-muted: #444a5e;
+    --hl: rgba(255, 221, 87, 0.28);
     --mine: #338ced;
     --theirs: #0aac23;
     --after: #00a888;
@@ -498,3 +500,54 @@ h3 .info-btn { vertical-align: 2px; }
   .like-flip.flipped { height: 900px; }
 }
 @media (prefers-reduced-motion: reduce) { .pair-flip, .like-flip { transition: none; } }
+
+.viz .axis-hit.hl { stroke: rgba(201, 160, 0, 0.35); stroke-width: 1; }
+
+/* brand + trust on one line, same color */
+.brand-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.brand-trust { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.brand-line .info-btn { width: 14px; height: 14px; font-size: 9px; color: var(--accent); border-color: currentColor; margin-left: 0; }
+.rating-line { display: flex; align-items: baseline; gap: 6px; font-size: 13px; margin-top: 4px; }
+.stars-static { color: var(--warn); letter-spacing: 1px; }
+.stars-static span { color: var(--axis); }
+.fit-title { font-weight: 700; font-size: 13px; text-align: center; margin-bottom: 2px; }
+.scorecard .fit-radar { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 2px; }
+.scorecard .fit-radar .viz { max-width: 320px; margin: 0 auto; }
+.scorecard .fit-radar .viz > svg { max-width: 320px; }
+.bottle-seasons.small .viz { max-width: 210px; }
+
+/* ---------- auto-height flip cards (equal-size pair) ---------- */
+.pair-cards { align-items: stretch; }
+.deal { align-self: center; }
+.pair-flip.give { height: auto; align-self: stretch; display: flex; }
+.pair-flip.give .pair-static { flex: 1; }
+.pair-static .swatch { flex: 1 1 auto; min-height: 190px; }
+.auto-flip, .auto-flip.flipped { height: auto; transition: min-height 0.45s ease; }
+.auto-flip .flip-inner { height: 100%; min-height: inherit; }
+.auto-flip .face { bottom: auto; min-height: 100%; }
+.face-content { display: flex; flex-direction: column; width: 100%; }
+.face.front .face-content .swatch { height: 190px; }
+.scorecard-body { gap: 8px; }
+@media (max-width: 760px) {
+  .auto-flip, .auto-flip.flipped { height: auto; }
+  .pair-static .swatch { min-height: 140px; }
+  .face.front .face-content .swatch { height: 140px; }
+}
+@media (prefers-reduced-motion: reduce) { .auto-flip { transition: none; } }
+
+/* Trade With buttons: a bit wider */
+.trade-with .chip { padding: 6px 22px; min-width: 88px; text-align: center; font-size: 14px; }
+
+/* Why this trade: pros with plus icons */
+.pros { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 18px; }
+.pros li { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; }
+.pro-icon {
+  flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--theirs); color: #fff; font-weight: 800; font-size: 15px; line-height: 1; margin-top: 1px;
+}
+
+.like-flip.auto-flip, .like-flip.auto-flip.flipped { height: auto; }
+.like-flip .face.front .face-content .swatch { height: 300px; }
+.like-actions { position: static; }
+.pair-flip .face.back .fit-radar .viz.compact > svg { max-width: 320px; }
+.pair-flip .face.back .bottle-seasons .viz.compact > svg { max-width: 240px; }

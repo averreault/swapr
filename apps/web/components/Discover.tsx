@@ -4,16 +4,16 @@ import { RECOMMENDATION_MODES } from "@qzips/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MODE_COPY, plugin } from "@/lib/category";
 import { feedFor, resolvedItemsOf, userName } from "@/lib/engine";
-import { useStore, type LikeKind } from "@/lib/store";
+import { useStore } from "@/lib/store";
 import { TradeInsight } from "./TradeInsight";
 import { TradePair } from "./TradePair";
 
 const STATUS_SHORT = { "want-to-trade": "want to trade", "open-to-trade": "open", keep: "not available" } as const;
 
 /**
- * Discover: browse suggested trades. You can pass, like their bottle, or like
- * the exact trade. A like goes to the other collector; if they accept, the
- * negotiation opens in Trades.
+ * Discover: browse suggested trades and pass or like the other collector's
+ * bottle. A like shows up in Likes; only if they accept does the negotiation
+ * open in Trades.
  */
 export function Discover() {
   const { viewerId, mode, setMode, offerIds, toggleOffer, clearOffer, swiped, swipe, undo, canUndo, inventoryVersion, setNotice } = useStore();
@@ -23,27 +23,22 @@ export function Discover() {
   const queue = feed.filter((p) => !swiped.has(p.key));
   const current = queue[0];
 
-  const decide = (d: "pass" | LikeKind) => {
+  const decide = (d: "pass" | "like") => {
     if (!current) return;
     const who = userName(current.them.userId);
     if (d === "pass") {
       swipe(current, "no");
       return;
     }
-    swipe(current, "yes", d);
-    setNotice(
-      d === "bottle"
-        ? `You liked ${who}'s ${current.them.gives.entry.name}. If ${who} accepts, you'll negotiate in Trades.`
-        : `You liked this trade with ${who}. If ${who} accepts, you'll negotiate in Trades.`,
-    );
+    swipe(current, "yes", "bottle");
+    setNotice(`You liked ${who}'s ${current.them.gives.entry.name}. It's in Likes; if ${who} accepts, you'll negotiate in Trades.`);
   };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest("input, select, textarea, summary")) return;
       if (e.key === "ArrowLeft") decide("pass");
-      if (e.key === "ArrowRight") decide("trade");
-      if (e.key === "ArrowUp") decide("bottle");
+      if (e.key === "ArrowRight") decide("like");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -55,7 +50,7 @@ export function Discover() {
         <div className="grid-2" style={{ alignItems: "center" }}>
           <div>
             <div className="eyebrow">Trade with</div>
-            <div className="row" style={{ marginTop: 6 }}>
+            <div className="row trade-with" style={{ marginTop: 6 }}>
               <button className="chip" aria-pressed={offerIds.length === 0} onClick={clearOffer}>
                 Any
               </button>
@@ -110,19 +105,16 @@ export function Discover() {
             actions={
               <>
                 <button className="btn" onClick={() => decide("pass")} aria-keyshortcuts="ArrowLeft">✕ Pass</button>
-                <button className="btn btn-like" onClick={() => decide("bottle")} aria-keyshortcuts="ArrowUp" title={`Tell ${userName(current.them.userId)} you're interested in this ${plugin.viz.itemNoun}; you can agree on what you give later`}>
-                  ♡ Like {plugin.viz.itemNoun}
-                </button>
-                <button className="btn btn-primary" onClick={() => decide("trade")} aria-keyshortcuts="ArrowRight" title="Like this exact trade">
-                  ♥ Like trade
+                <button className="btn btn-primary" onClick={() => decide("like")} aria-keyshortcuts="ArrowRight" title={`Tell ${userName(current.them.userId)} you're interested in this ${plugin.viz.itemNoun}`}>
+                  ♥ Like {plugin.viz.itemNoun}
                 </button>
               </>
             }
           />
           <div className="subtle" style={{ textAlign: "center", marginTop: -6 }}>
-            Tap their {plugin.viz.itemNoun} for its scorecard · ← pass · ↑ like {plugin.viz.itemNoun} · → like trade
+            Tap their {plugin.viz.itemNoun} for its scorecard · ← pass · → like
           </div>
-          <TradeInsight key={`i-${current.key}`} proposal={current} viewerId={viewerId} collapsible />
+          <TradeInsight key={`i-${current.key}`} proposal={current} viewerId={viewerId} />
         </div>
       ) : (
         <section className="card empty">

@@ -100,8 +100,8 @@ export function SeasonWheel({
           // Label block (icon, name, %) sits just outside the rim: above it for
           // the upper seasons, below it for the lower ones, so it never covers a wedge.
           const blockH = iconSize + fs * 2 + 6;
-          const x = C + Math.cos(mid) * (R + 26);
-          const edgeY = C + Math.sin(mid) * (R + 8);
+          const x = Math.round((C + Math.cos(mid) * (R + 26)) * 100) / 100;
+          const edgeY = Math.round((C + Math.sin(mid) * (R + 8)) * 100) / 100;
           const top = Math.sin(mid) < 0 ? edgeY - blockH : edgeY;
           return (
             <g key={`t-${c}`}>

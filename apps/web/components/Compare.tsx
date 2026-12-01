@@ -3,7 +3,7 @@
 import { readDistribution, readTagGroups, type DistributionFeature, type WeightedSetFeature } from "@qzips/core";
 import { useMemo, useState } from "react";
 import { axisExtras, itemSubtitle, labelFor, plugin, retailFacts, seasonExtras, trustGrade } from "@/lib/category";
-import { NoteChip } from "./Facts";
+import { dominantAccords, NoteChip } from "./Facts";
 import { ChartInfo } from "./TradeParts";
 import { catalog, compareEntries, entries } from "@/lib/engine";
 import { SimilarityBars } from "./TradeInsight";
@@ -88,6 +88,11 @@ export function Compare() {
             {...axisExtras(radarSpec.key)}
             axes={radarSpec.vocabulary}
             labelFor={(x) => labelFor(radarSpec.key, x)}
+            highlight={[...new Set([
+              ...dominantAccords((A.features[radarSpec.key] ?? {}) as Record<string, number>, 2),
+              ...dominantAccords((B.features[radarSpec.key] ?? {}) as Record<string, number>, 2),
+            ])]}
+            highlightLabel="Dominant accords of each"
             series={[
               { id: "a", label: A.name, color: "var(--mine)", values: (A.features[radarSpec.key] ?? {}) as Record<string, number>, area: true },
               { id: "b", label: B.name, color: "var(--theirs)", values: (B.features[radarSpec.key] ?? {}) as Record<string, number> },

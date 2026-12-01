@@ -32,13 +32,28 @@ interface Props {
    * info marker and becomes a hover/tap/Tab target for its tooltip.
    */
   describe?: (axis: string) => string | undefined;
+  /** Axes whose labels get a light-yellow highlight (the dominant accords). */
+  highlight?: readonly string[];
+  /** Legend wording for the highlight. */
+  highlightLabel?: string;
 }
 
 const S = 360;
 const C = S / 2;
 const R_FULL = 118;
 
-export function AccordRadar({ axes, labelFor: fullLabel, series, normalize = true, compact = false, iconFor, describe }: Props) {
+export function AccordRadar({
+  axes,
+  labelFor: fullLabel,
+  series,
+  normalize = true,
+  compact = false,
+  iconFor,
+  describe,
+  highlight = [],
+  highlightLabel = "Dominant accords",
+}: Props) {
+  const hl = new Set(highlight);
   const info = Boolean(describe);
   const labelFor = compact || info ? (a: string) => fullLabel(a).split(" / ")[0]! : fullLabel;
   // Centered labels with an info marker need a little room around the rim.
@@ -46,7 +61,9 @@ export function AccordRadar({ axes, labelFor: fullLabel, series, normalize = tru
   const { ref, hover, setHover, toView, toPct } = useSvgPointer(S, S);
   const n = axes.length;
   const angle = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / n;
-  const at = (i: number, r: number) => ({ x: C + Math.cos(angle(i)) * r, y: C + Math.sin(angle(i)) * r });
+  // Rounded so server and browser render identical attributes (Math.cos can differ in the last digit).
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const at = (i: number, r: number) => ({ x: r2(C + Math.cos(angle(i)) * r), y: r2(C + Math.sin(angle(i)) * r) });
 
   const scaled = useMemo(
     () =>
@@ -123,8 +140,8 @@ export function AccordRadar({ axes, labelFor: fullLabel, series, normalize = tru
                     width={w}
                     height={fs * 1.8}
                     rx={fs * 0.9}
-                    className="axis-hit"
-                    fill={hoverAxis === i ? "var(--surface-2)" : "transparent"}
+                    className={`axis-hit${hl.has(a) ? " hl" : ""}`}
+                    fill={hl.has(a) ? "var(--hl)" : hoverAxis === i ? "var(--surface-2)" : "transparent"}
                   />
                   <text x={l.x} y={l.y + fs * 0.35} textAnchor="middle" className={strong}>
                     {labelFor(a)}
@@ -200,6 +217,7 @@ export function AccordRadar({ axes, labelFor: fullLabel, series, normalize = tru
         {series.map((s) => (
           <span key={s.id}><i style={{ background: s.color }} />{s.label}</span>
         ))}
+        {highlight.length > 0 && <span><i style={{ background: "var(--hl)", height: 10, width: 16, borderRadius: 5 }} />{highlightLabel}</span>}
         {normalize && !compact && <span className="subtle">Shapes scaled to each one's strongest accord</span>}
       </div>
     </div>
