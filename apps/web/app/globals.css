@@ -13,7 +13,7 @@
   --grid: #e6e2d8;
   --axis: #c9c4b7;
   --dot-muted: #c9c4b7;
-  --hl: #fff1a8; /* light-yellow highlight for dominant accords */
+  --hl-ink: #9a6700; /* dominant-accord label color (4.7:1 on the surface) */
 
   /* chart series: validated (all-pairs, 3 slots) against --surface */
   --mine: #257de0;
@@ -48,7 +48,7 @@
     --grid: #2a2e3c;
     --axis: #3b4052;
     --dot-muted: #444a5e;
-    --hl: rgba(255, 221, 87, 0.28);
+    --hl-ink: #f2c94c;
     --mine: #338ced;
     --theirs: #0aac23;
     --after: #00a888;
@@ -501,7 +501,8 @@ h3 .info-btn { vertical-align: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { .pair-flip, .like-flip { transition: none; } }
 
-.viz .axis-hit.hl { stroke: rgba(201, 160, 0, 0.35); stroke-width: 1; }
+.viz text.hl-text, .viz text.hl-text .axis-info { fill: var(--hl-ink); font-weight: 700; }
+.hl-key { color: var(--hl-ink); font-weight: 800; }
 
 /* brand + trust on one line, same color */
 .brand-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -551,3 +552,6 @@ h3 .info-btn { vertical-align: 2px; }
 .like-actions { position: static; }
 .pair-flip .face.back .fit-radar .viz.compact > svg { max-width: 320px; }
 .pair-flip .face.back .bottle-seasons .viz.compact > svg { max-width: 240px; }
+
+/* fit graph now sits above the notes: separator below it instead of above */
+.scorecard .fit-radar { border-top: 0; padding-top: 2px; border-bottom: 1px solid var(--border); padding-bottom: 8px; margin-top: 0; }

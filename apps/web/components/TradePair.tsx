@@ -170,9 +170,9 @@ export function ScorecardFlipCard({
               <button className="btn icon" onClick={flip} aria-label="Show the bottle">↻</button>
             </div>
             <Description entry={entry} />
+            {flipped && <FitRadar entry={entry} viewerId={viewerId} excludeItemId={excludeItemId} />}
             {flipped && <NotePyramid entry={entry} compact />}
             <RetailLine entry={entry} />
-            {flipped && <FitRadar entry={entry} viewerId={viewerId} excludeItemId={excludeItemId} />}
           </div>
         </div>
       </div>

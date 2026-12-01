@@ -22,8 +22,8 @@ computes.
   sprout = spring, yellow sun = summer, orange leaf = fall, light-blue
   snowflake = winter. Notes are color-coded by ingredient (cherry red, mango
   orange, vetiver earthy green) and grouped Top / Heart / Base.
-- **Dominant accords are highlighted** in light yellow on every accord
-  radar (the bottle's top three on scorecards, your shelf's on My shelf,
+- **Dominant accords are called out** with a bold golden label on every
+  accord radar (the bottle's top three on scorecards, your shelf's on My shelf,
   both picks' on Compare).
 - **No internal scores in the UI.** Trade compatibility and its Preference /
   Value / Discovery parts drive ranking but aren't shown to customers.

@@ -88,6 +88,7 @@ export function LikeCard({ proposal: p, viewerId, direction, actions }: Props) {
           </div>
 
           <Description entry={entry} clamp={3} />
+          {flipped && <FitRadar entry={entry} viewerId={viewerId} excludeItemId={p.me.gives.item.id} />}
           {flipped && <NotePyramid entry={entry} compact />}
 
           <div className="give-get">
@@ -105,7 +106,6 @@ export function LikeCard({ proposal: p, viewerId, direction, actions }: Props) {
             <div className="give-get-cash">{cash === 0 ? "Even trade" : cash > 0 ? `You add ${money(cash)}` : `They add ${money(cash)}`}</div>
           </div>
 
-          {flipped && <FitRadar entry={entry} viewerId={viewerId} excludeItemId={p.me.gives.item.id} />}
 
           {actions && <div className="row like-actions">{actions}</div>}
           </div>

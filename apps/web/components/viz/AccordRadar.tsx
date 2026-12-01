@@ -140,10 +140,10 @@ export function AccordRadar({
                     width={w}
                     height={fs * 1.8}
                     rx={fs * 0.9}
-                    className={`axis-hit${hl.has(a) ? " hl" : ""}`}
-                    fill={hl.has(a) ? "var(--hl)" : hoverAxis === i ? "var(--surface-2)" : "transparent"}
+                    className="axis-hit"
+                    fill={hoverAxis === i ? "var(--surface-2)" : "transparent"}
                   />
-                  <text x={l.x} y={l.y + fs * 0.35} textAnchor="middle" className={strong}>
+                  <text x={l.x} y={l.y + fs * 0.35} textAnchor="middle" className={hl.has(a) ? "hl-text" : strong}>
                     {labelFor(a)}
                     <tspan className="axis-info" dx={fs * 0.3}>ⓘ</tspan>
                   </text>
@@ -217,7 +217,7 @@ export function AccordRadar({
         {series.map((s) => (
           <span key={s.id}><i style={{ background: s.color }} />{s.label}</span>
         ))}
-        {highlight.length > 0 && <span><i style={{ background: "var(--hl)", height: 10, width: 16, borderRadius: 5 }} />{highlightLabel}</span>}
+        {highlight.length > 0 && <span><b className="hl-key" aria-hidden>Aa</b> {highlightLabel}</span>}
         {normalize && !compact && <span className="subtle">Shapes scaled to each one's strongest accord</span>}
       </div>
     </div>
