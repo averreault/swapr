@@ -4,6 +4,7 @@ import type { TradeProposal } from "@qzips/core";
 import { useRef, useState } from "react";
 import { itemSubtitle, labelFor, plugin } from "@/lib/category";
 import { catalog, userName } from "@/lib/engine";
+import { BottleArt } from "./BottleArt";
 import { BottleGauge, NoteDiff, scoreChips, Swatch, topTags, ValueScale } from "./TradeParts";
 
 interface Props {
@@ -56,6 +57,9 @@ export function TradeCard({ proposal: p, viewerId, onDecide }: Props) {
     >
       <Swatch entry={incoming.entry}>
         <span className="owner">from {userName(p.them.userId)}</span>
+        <span style={{ position: "absolute", left: 18, bottom: -6, filter: "drop-shadow(0 6px 10px rgba(0,0,0,.18))" }}>
+          <BottleArt entry={incoming.entry} fill={incoming.item.fill} size={112} />
+        </span>
         {dx > 40 && <span className="stamp yes">TRADE</span>}
         {dx < -40 && <span className="stamp no">PASS</span>}
       </Swatch>

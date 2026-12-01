@@ -5,7 +5,7 @@ import { labelFor, plugin } from "@/lib/category";
 import { resolvedItemsOf } from "@/lib/engine";
 
 /** Decorative per-accord tints for the card header. Identity is carried by text, never by these. */
-const TINT: Record<string, string> = {
+export const TINT: Record<string, string> = {
   citrus: "#f2c94c", aquatic: "#56b4d3", green: "#7fb069", aromatic: "#8e9bd8",
   woody: "#9a7356", smoky: "#5f5656", amber: "#d08a2e", spicy: "#c45a33",
   gourmand: "#a8714a", fruity: "#e46a8a", floral: "#eaa6c4", musky: "#c7b9da",

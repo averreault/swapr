@@ -11,6 +11,7 @@ import {
   type TradeProposal,
 } from "@qzips/core";
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { COUNTERPART_YES_THRESHOLD } from "./engine";
 
 export interface MatchRecord {
   trade: Trade;
@@ -26,6 +27,8 @@ interface Store {
   toggleOffer(id: string): void;
   clearOffer(): void;
   swiped: Set<string>;
+  /** Proposals the viewer said yes to that haven't matched yet. */
+  sentLikes: TradeProposal[];
   swipe(p: TradeProposal, decision: "yes" | "no"): "match" | "pending" | "passed";
   undo(): void;
   matches: MatchRecord[];
@@ -34,12 +37,6 @@ interface Store {
 
 const Ctx = createContext<Store | null>(null);
 
-/**
- * The counterpart is simulated in the demo: they say yes when the bottle
- * they'd receive scores well for them. In production their swipe arrives
- * asynchronously from their own feed.
- */
-const COUNTERPART_YES_THRESHOLD = 0.4;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [viewerId, setViewerIdRaw] = useState("1");
@@ -47,6 +44,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [offerIds, setOfferIds] = useState<string[]>([]);
   const [swipedByUser, setSwipedByUser] = useState<Record<string, string[]>>({});
   const [matches, setMatches] = useState<MatchRecord[]>([]);
+  const [sentByUser, setSentByUser] = useState<Record<string, TradeProposal[]>>({});
   const repo = useRef(new InMemorySwipeRepository());
 
   const setViewerId = useCallback((id: string) => {
@@ -74,6 +72,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setMatches((m) => (m.some((x) => x.trade.id === trade.id) ? m : [{ trade, proposal: p }, ...m]));
         return "match";
       }
+      setSentByUser((s) => ({ ...s, [viewerId]: [p, ...(s[viewerId] ?? []).filter((x) => x.key !== p.key)] }));
       return "pending";
     },
     [viewerId],
@@ -108,6 +107,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     toggleOffer: (id) => setOfferIds((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id])),
     clearOffer: () => setOfferIds([]),
     swiped,
+    sentLikes: sentByUser[viewerId] ?? [],
     swipe,
     undo,
     matches,

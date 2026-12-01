@@ -15,11 +15,12 @@ interface Props {
   gaps?: string[];
   mineLabel?: string;
   theirsLabel?: string;
+  compact?: boolean;
 }
 
 const S = 320;
 const C = S / 2;
-const R = 112;
+const R_FULL = 112;
 const R0 = 30;
 
 /**
@@ -36,8 +37,11 @@ export function SeasonWheel({
   gaps = [],
   mineLabel = "Your shelf",
   theirsLabel = "This bottle",
+  compact = false,
 }: Props) {
   const { ref, hover, setHover, toView, toPct } = useSvgPointer(S, S);
+  // Compact: smaller wheel inside the same viewBox, so big labels still fit.
+  const R = compact ? 92 : R_FULL;
   const n = categories.length;
   const step = (2 * Math.PI) / n;
   const start = (i: number) => -Math.PI / 2 + i * step;
@@ -70,7 +74,7 @@ export function SeasonWheel({
     : undefined;
 
   return (
-    <div className="viz">
+    <div className={`viz${compact ? " compact wheel" : ""}`}>
       <svg
         ref={ref}
         viewBox={`0 0 ${S} ${S}`}
@@ -104,7 +108,7 @@ export function SeasonWheel({
           const isGap = gaps.includes(c);
           return (
             <text key={`t-${c}`} x={x} y={y + 4} textAnchor={Math.cos(mid) > 0.2 ? "start" : Math.cos(mid) < -0.2 ? "end" : "middle"} className="label-strong">
-              {labelFor(c)}
+              {compact && labelFor(c).length > 4 ? labelFor(c).slice(0, 3) : labelFor(c)}
               {isGap && <tspan className="subtle" dx={4} style={{ fill: "var(--accent)", fontWeight: 700 }}>gap</tspan>}
             </text>
           );
@@ -134,7 +138,7 @@ export function SeasonWheel({
       <div className="legend">
         <span><i className="dot" style={{ background: "var(--mine)", borderRadius: 3 }} />{mineLabel}</span>
         {theirs && <span><i className="dot" style={{ border: "2px solid var(--theirs)", background: "var(--theirs-wash)", borderRadius: 3 }} />{theirsLabel}</span>}
-        {delta && delta.d > 0.005 && <span className="subtle">Hub: biggest coverage gain, in points</span>}
+        {delta && delta.d > 0.005 && !compact && <span className="subtle">Hub: biggest coverage gain, in points</span>}
       </div>
     </div>
   );

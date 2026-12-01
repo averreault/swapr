@@ -72,6 +72,30 @@ export function feedFor(userId: string, opts: { mode: RecommendationMode; offerI
   });
 }
 
+/**
+ * Simulated counterpart: someone "likes" a trade when the bottle they'd
+ * receive scores at least this well for them. In production their swipe
+ * arrives from their own feed.
+ */
+export const COUNTERPART_YES_THRESHOLD = 0.4;
+
+/**
+ * Hinge-style "Liked you": collectors who'd swipe yes on trading their
+ * bottle for one of yours, best for them first. One card per bottle they offer.
+ */
+export function incomingLikesFor(userId: string, opts: { mode: RecommendationMode }) {
+  return findTrades({ plugin, catalog, comps, itemsByUser: data.itemsByUser, viewerId: userId, mode: opts.mode, limit: 500 })
+    .filter((p) => p.them.receivesScores.recommendation >= COUNTERPART_YES_THRESHOLD)
+    .sort((a, b) => b.them.receivesScores.recommendation - a.them.receivesScores.recommendation)
+    // At most 2 cards per collector, so the list shows people, not one heavy lister.
+    .filter(((seen) => (p: { them: { userId: string } }) => {
+      const n = seen.get(p.them.userId) ?? 0;
+      seen.set(p.them.userId, n + 1);
+      return n < 2;
+    })(new Map<string, number>()))
+    .slice(0, 12);
+}
+
 /** Catalog-wide recommendations (not limited to what's tradeable right now). */
 export function discoverFor(userId: string, mode: RecommendationMode, limit = 6) {
   const items = resolvedItemsOf(userId);

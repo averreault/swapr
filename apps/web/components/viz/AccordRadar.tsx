@@ -23,13 +23,16 @@ interface Props {
    * would dwarf it.
    */
   normalize?: boolean;
+  /** Small-card layout: short labels, larger type, no footnote. */
+  compact?: boolean;
 }
 
 const S = 360;
 const C = S / 2;
 const R = 118;
 
-export function AccordRadar({ axes, labelFor, series, normalize = true }: Props) {
+export function AccordRadar({ axes, labelFor: fullLabel, series, normalize = true, compact = false }: Props) {
+  const labelFor = compact ? (a: string) => fullLabel(a).split(" / ")[0]! : fullLabel;
   const { ref, hover, setHover, toView, toPct } = useSvgPointer(S, S);
   const n = axes.length;
   const angle = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / n;
@@ -61,7 +64,7 @@ export function AccordRadar({ axes, labelFor, series, normalize = true }: Props)
     }).join("") + "Z";
 
   return (
-    <div className="viz">
+    <div className={`viz${compact ? " compact" : ""}`}>
       <svg
         ref={ref}
         viewBox={`0 0 ${S} ${S}`}
@@ -130,7 +133,7 @@ export function AccordRadar({ axes, labelFor, series, normalize = true }: Props)
         {series.map((s) => (
           <span key={s.id}><i style={{ background: s.color }} />{s.label}</span>
         ))}
-        {normalize && <span className="subtle">Shapes scaled to each one's strongest accord</span>}
+        {normalize && !compact && <span className="subtle">Shapes scaled to each one's strongest accord</span>}
       </div>
     </div>
   );
