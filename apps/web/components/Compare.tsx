@@ -1,8 +1,9 @@
 "use client";
 
-import { certaintyFor, readDistribution, readTagGroups, type DistributionFeature, type WeightedSetFeature } from "@qzips/core";
+import { readDistribution, readTagGroups, type DistributionFeature, type WeightedSetFeature } from "@qzips/core";
 import { useMemo, useState } from "react";
-import { axisExtras, itemSubtitle, labelFor, plugin } from "@/lib/category";
+import { axisExtras, itemSubtitle, labelFor, plugin, retailFacts, seasonExtras, trustGrade } from "@/lib/category";
+import { NoteChip } from "./Facts";
 import { ChartInfo } from "./TradeParts";
 import { catalog, compareEntries, entries } from "@/lib/engine";
 import { SimilarityBars } from "./TradeInsight";
@@ -102,10 +103,11 @@ export function Compare() {
           <SeasonWheel
             categories={wheelSpec.categories}
             labelFor={(c) => labelFor(wheelSpec.key, c)}
-            mine={readDistribution(A, wheelSpec)}
-            theirs={readDistribution(B, wheelSpec)}
-            mineLabel={A.name}
-            theirsLabel={B.name}
+            fill={readDistribution(A, wheelSpec)}
+            fillLabel={A.name}
+            outline={readDistribution(B, wheelSpec)}
+            outlineLabel={B.name}
+            {...seasonExtras()}
           />
         </section>
         <section className="card">
@@ -114,10 +116,11 @@ export function Compare() {
           <table className="data" style={{ marginTop: 14 }}>
             <thead><tr><th /><th>{A.name}</th><th>{B.name}</th></tr></thead>
             <tbody>
-              <tr><td className="subtle">Retail / {plugin.valuation.unit}</td><td className="tabular">${perUnit(A).toFixed(2)}</td><td className="tabular">${perUnit(B).toFixed(2)}</td></tr>
+              <tr><td className="subtle">Retail</td><td className="tabular">${retailFacts(A).price} · {retailFacts(A).sizeMl} ml</td><td className="tabular">${retailFacts(B).price} · {retailFacts(B).sizeMl} ml</td></tr>
+              <tr><td className="subtle">Per fl oz</td><td className="tabular">${retailFacts(A).perOz.toFixed(2)}</td><td className="tabular">${retailFacts(B).perOz.toFixed(2)}</td></tr>
               <tr><td className="subtle">Type</td><td>{itemSubtitle(A.meta)}</td><td>{itemSubtitle(B.meta)}</td></tr>
               <tr><td className="subtle">Rating</td><td className="tabular">{A.meta?.rating} ({A.dataPoints.toLocaleString()})</td><td className="tabular">{B.meta?.rating} ({B.dataPoints.toLocaleString()})</td></tr>
-              <tr><td className="subtle">Data grade</td><td>{certaintyFor(A).grade}</td><td>{certaintyFor(B).grade}</td></tr>
+              <tr><td className="subtle">Brand trust</td><td>{trustGrade(A)?.grade ?? "—"}</td><td>{trustGrade(B)?.grade ?? "—"}</td></tr>
             </tbody>
           </table>
         </section>
@@ -138,7 +141,7 @@ export function Compare() {
 
       {groups && (
         <section className="card">
-          <div className="card-title"><h3>{labelFor(groups)} side by side</h3><span className="subtle"><span className="key" style={{ background: "var(--ink)" }} />bold = shared</span></div>
+          <div className="card-title"><h3>{labelFor(groups)} side by side</h3><span className="subtle">Shared notes are marked <b>✓</b></span></div>
           <div style={{ overflowX: "auto" }}>
             <table className="data">
               <thead><tr><th /><th>{A.name}</th><th>{B.name}</th></tr></thead>
@@ -150,9 +153,9 @@ export function Compare() {
                   const allB = new Set([...Object.values(readTagGroups(B, groups)).flat()]);
                   return (
                     <tr key={g}>
-                      <td className="subtle" style={{ textTransform: "capitalize" }}>{g}</td>
-                      <td>{ga.map((n, i) => <span key={n}>{i ? ", " : ""}{allB.has(n) ? <b>{n}</b> : n}</span>)}</td>
-                      <td>{gb.map((n, i) => <span key={n}>{i ? ", " : ""}{all.has(n) ? <b>{n}</b> : n}</span>)}</td>
+                      <td className="pyramid-label" style={{ verticalAlign: "top" }}>{g === "middle" ? "Heart" : g}</td>
+                      <td><span className="note-chips">{ga.map((n) => <span key={n} className={allB.has(n) ? "shared-note" : undefined}><NoteChip note={n} />{allB.has(n) && <span className="shared-mark" aria-label="shared">✓</span>}</span>)}</span></td>
+                      <td><span className="note-chips">{gb.map((n) => <span key={n} className={all.has(n) ? "shared-note" : undefined}><NoteChip note={n} />{all.has(n) && <span className="shared-mark" aria-label="shared">✓</span>}</span>)}</span></td>
                     </tr>
                   );
                 })}

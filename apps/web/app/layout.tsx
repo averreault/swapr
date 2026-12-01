@@ -8,7 +8,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const grotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-grotesk" });
 
 export const metadata: Metadata = {
-  title: "QZips — trade the bottles you're bored of",
+  title: "scent swapr — trade the bottles you're bored of",
   description: "Discovery and trading demo for partly used fragrance bottles.",
 };
 

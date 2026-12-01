@@ -15,6 +15,9 @@ import {
   type CollectionRow,
 } from "@qzips/category-fragrance";
 import { AccordIcon, hasAccordIcon } from "@/components/fragrance/AccordIcon";
+import { SEASON_STYLE, SeasonIcon } from "@/components/fragrance/SeasonIcon";
+import type { CatalogEntry, DistributionFeature } from "@qzips/core";
+import { readDistribution } from "@qzips/core";
 
 export const plugin = fragrancePlugin;
 export const loadData = loadSeed;
@@ -102,4 +105,57 @@ export function axisExtras(featureKey: string) {
 /** Accord name as a chip. */
 export function CategoryChip({ featureKey, category }: { featureKey: string; category: string }) {
   return <span className="note">{labelFor(featureKey, category)}</span>;
+}
+
+// ---------------------------------------------------------------------------
+// Seasons, trust, price: scorecard facts
+// ---------------------------------------------------------------------------
+
+export const wheelSpec = plugin.features.find((f) => f.key === plugin.viz.wheelFeatures[0]) as DistributionFeature;
+
+/** Props for SeasonWheel: each season's color and icon. */
+export function seasonExtras() {
+  return {
+    colorFor: (c: string) => SEASON_STYLE[c]?.color ?? "var(--mine)",
+    iconFor: (c: string, x: number, y: number, size: number) => <SeasonIcon season={c} x={x} y={y} size={size} />,
+  };
+}
+
+export function seasonStyle(c: string) {
+  return SEASON_STYLE[c];
+}
+
+/** The season a distribution leans to most, or null if it's even ("all-season"). */
+export function mainSeason(dist: Readonly<Record<string, number>>): string | null {
+  const ranked = Object.entries(dist).sort((a, b) => b[1] - a[1]);
+  const [top] = ranked;
+  if (!top || top[1] < 0.3) return null;
+  return top[0];
+}
+
+export function mainSeasonOf(entry: CatalogEntry) {
+  return mainSeason(readDistribution(entry, wheelSpec));
+}
+
+export { SeasonIcon };
+
+/** Brand trust grade from the brand's 0-100 trust score. */
+export function trustGrade(entry: CatalogEntry): { grade: "A" | "B" | "C" | "D" | "F"; score: number } | null {
+  if (entry.sourceTrust === undefined) return null;
+  const score = Math.round(entry.sourceTrust * 100);
+  const grade = score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 60 ? "D" : "F";
+  return { grade, score };
+}
+
+const ML_PER_FL_OZ = 29.5735;
+
+/** Retail price, reference size and retail price per fluid ounce. */
+export function retailFacts(entry: CatalogEntry) {
+  const oz = entry.retailSize / ML_PER_FL_OZ;
+  return {
+    price: entry.retailPrice,
+    sizeMl: entry.retailSize,
+    sizeOz: Math.round(oz * 10) / 10,
+    perOz: oz > 0 ? entry.retailPrice / oz : 0,
+  };
 }

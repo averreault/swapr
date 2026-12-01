@@ -1,12 +1,13 @@
 "use client";
 
-import { commission, RECOMMENDATION_MODES, type SuccessFunnel, type TradeEvent, type TradeState } from "@qzips/core";
+import { RECOMMENDATION_MODES, type SuccessFunnel, type TradeEvent, type TradeProposal, type TradeState } from "@qzips/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { MODE_COPY, plugin } from "@/lib/category";
-import { userName } from "@/lib/engine";
-import { useStore, type MatchRecord } from "@/lib/store";
+import { resolvedItemsOf, userName } from "@/lib/engine";
+import { likeKindOf, useStore, type MatchRecord } from "@/lib/store";
+import { TradePair } from "./TradePair";
 
 const HAPPY_PATH: TradeState[] = ["matched", "negotiating", "agreed", "awaiting-inbound", "inspecting", "settling", "completed"];
 const LABEL: Record<TradeState, string> = {
@@ -51,8 +52,8 @@ export function Trades() {
       )}
       {mineOnly.length ? null : (
         <section className="card empty">
-          <h2>No matches yet</h2>
-          <p className="muted">Swipe right on a proposal in <Link href="/">Discover</Link>. When the other collector says yes too, the trade shows up here.</p>
+          <h2>No trades yet</h2>
+          <p className="muted">Like a {plugin.viz.itemNoun} or a trade in <Link href="/">Discover</Link>, or accept a like on <Link href="/likes">Likes</Link>. When both of you are in, the negotiation shows up here.</p>
         </section>
       )}
       <SuccessCard />
@@ -72,10 +73,13 @@ function SuccessCard() {
     { label: "Completed", value: funnel.completed, hint: "Verified, shipped and settled" },
   ];
   return (
-    <section className="card">
-      <div className="card-title">
+    <details className="card internal">
+      <summary style={{ cursor: "pointer" }}>
+        <span className="eyebrow">Team only · not shown to customers</span>
+        <div style={{ fontWeight: 600 }}>Trade success metrics</div>
+      </summary>
+      <div className="card-title" style={{ marginTop: 12 }}>
         <div>
-          <div className="eyebrow">Key metric</div>
           <h3>Trade success: {pct(funnel)} of decided proposals matched</h3>
         </div>
         <span className="subtle">
@@ -124,7 +128,7 @@ function SuccessCard() {
         A successful recommendation is a trade both users accept. Every swipe is saved with its mode and score, so these
         outcomes can later be used to tune the matching weights.
       </p>
-    </section>
+    </details>
   );
 }
 
@@ -160,7 +164,7 @@ function CashInput({ value, onChange, otherName }: { value: number; onChange: (v
 }
 
 function TradeRow({ m }: { m: MatchRecord }) {
-  const { advance, viewerId, setOffer } = useStore();
+  const { advance, viewerId, setOffer, changeMyBottle } = useStore();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const { trade, proposal: p } = m;
@@ -184,7 +188,6 @@ function TradeRow({ m }: { m: MatchRecord }) {
 
   const offPath = !HAPPY_PATH.includes(trade.state);
   const idx = HAPPY_PATH.indexOf(trade.state);
-  const fee = commission(Math.max(mine.givesValue.estimate, theirs.givesValue.estimate), plugin.commission);
   const describe = (viewerCash: number, them = otherName) =>
     viewerCash === 0 ? "even swap" : viewerCash > 0 ? `you add ${money(viewerCash)}` : `${them} ${them === "they" ? "add" : "adds"} ${money(viewerCash)}`;
 
@@ -199,6 +202,8 @@ function TradeRow({ m }: { m: MatchRecord }) {
   };
 
   const negotiating = trade.state === "matched" || trade.state === "negotiating";
+  // The pair as the viewer sees it (party B sees the stored proposal mirrored).
+  const viewerSide: TradeProposal = meIsA ? p : { ...p, me: p.them, them: p.me, suggestedCash: -p.suggestedCash };
 
   const simActions: { label: string; event: TradeEvent; primary?: boolean }[] = (() => {
     switch (trade.state) {
@@ -237,8 +242,21 @@ function TradeRow({ m }: { m: MatchRecord }) {
           <div className="eyebrow">With {otherName}</div>
           <h3>Your {mine.gives.entry.name} ⇄ their {theirs.gives.entry.name}</h3>
         </div>
-        <span className="subtle tabular">Fee ${Math.round(fee)} each · {offerCash === null ? "no offer yet" : describe(offerCash)}</span>
+        <span className="subtle tabular">
+          {likeKindOf(p) === "bottle" ? "Started from a bottle like · " : ""}
+          {offerCash === null ? "no offer yet" : describe(offerCash)}
+        </span>
       </div>
+      <div style={{ margin: "12px 0" }}>
+        <TradePair proposal={viewerSide} viewerId={viewerId} getLabel={`You get · from ${otherName}`} />
+      </div>
+      {trade.state === "matched" && (
+        <MyBottlePicker
+          current={mine.gives.item.id}
+          otherName={otherName}
+          onPick={(id) => setError(changeMyBottle(trade.id, id))}
+        />
+      )}
       <div className="steps" aria-label="Trade progress">
         {HAPPY_PATH.map((s, i) => (
           <span key={s} className="row" style={{ gap: 6 }}>
@@ -303,5 +321,23 @@ function TradeRow({ m }: { m: MatchRecord }) {
       )}
       {error && <p className="subtle" style={{ color: "var(--bad)" }}>{error}</p>}
     </section>
+  );
+}
+
+/** Before any offer: choose which of your bottles to put in the trade. */
+function MyBottlePicker({ current, otherName, onPick }: { current: string; otherName: string; onPick: (itemId: string) => void }) {
+  const { viewerId } = useStore();
+  const mine = resolvedItemsOf(viewerId);
+  return (
+    <label className="row" style={{ gap: 8, marginBottom: 4 }}>
+      <span className="subtle">Offer {otherName}</span>
+      <select className="input" value={current} onChange={(e) => onPick(e.target.value)} aria-label="Your bottle in this trade">
+        {mine.map((r) => (
+          <option key={r.item.id} value={r.item.id}>
+            {r.entry.name} · {Math.round(r.item.fill * 100)}% of {r.item.size} {plugin.valuation.unit}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

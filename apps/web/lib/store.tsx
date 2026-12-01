@@ -12,10 +12,16 @@ import {
 } from "@qzips/core";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { itemToRow, rowToItem, type InventoryRow } from "./category";
-import { COUNTERPART_YES_THRESHOLD, seedInventory, seedRows, setInventory } from "./engine";
+import { COUNTERPART_YES_THRESHOLD, proposalFor, seedInventory, seedRows, setInventory, userName } from "./engine";
 import { connect, type Backend, type StoredSwipe, type StoredTrade } from "./persistence";
 
 export type MatchRecord = StoredTrade;
+
+/** What was liked: just their bottle (open to any of mine), or this exact pairing. */
+export type LikeKind = "bottle" | "trade";
+/** Proposal snapshot plus what kind of like started it (saved in the JSON). */
+export type LikedProposal = TradeProposal & { likeKind?: LikeKind };
+export const likeKindOf = (p: TradeProposal) => (p as LikedProposal).likeKind ?? "trade";
 
 /** Fields a person can set on a bottle. */
 export type BottleInput = Pick<OwnedItem, "catalogId" | "size" | "fill" | "availability"> &
@@ -31,9 +37,19 @@ interface Store {
   setOffer(ids: string[]): void;
   clearOffer(): void;
   swiped: Set<string>;
-  /** Proposals the viewer said yes to that haven't matched yet. */
-  sentLikes: TradeProposal[];
-  swipe(p: TradeProposal, decision: "yes" | "no"): "match" | "pending" | "passed";
+  /** Proposals the viewer liked that the other person hasn't accepted yet. */
+  sentLikes: LikedProposal[];
+  /** Discover: like (bottle or trade) or pass. A like waits for the other person. */
+  swipe(p: TradeProposal, decision: "yes" | "no", kind?: LikeKind): "pending" | "passed";
+  /** Likes: accept someone's like. Starts the negotiation in Trades. */
+  acceptLike(p: TradeProposal): void;
+  /** Demo: have the other collector answer a pending like now. */
+  simulateReply(p: TradeProposal): "accepted" | "declined";
+  /** Trades: offer a different bottle of mine (before any offer is made). */
+  changeMyBottle(tradeId: string, myItemId: string): string | null;
+  /** One-line message for the toast (likes accepted, etc). */
+  notice: string | null;
+  setNotice(m: string | null): void;
   undo(): void;
   canUndo: boolean;
   matches: MatchRecord[];
@@ -144,57 +160,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () =>
       mySwipes
         .filter((s) => s.decision === "yes" && s.proposal && !matchedKeys.has(s.proposalKey))
-        .map((s) => s.proposal!)
+        // Not answered with a "no" by the other person yet.
+        .filter((s) => !swipes.some((x) => x.userId !== viewerId && x.proposalKey === s.proposalKey && x.decision === "no"))
+        .map((s) => s.proposal! as LikedProposal)
         .reverse(),
-    [mySwipes, matchedKeys],
+    [mySwipes, matchedKeys, swipes, viewerId],
   );
 
-  const swipe: Store["swipe"] = useCallback(
-    (p, decision) => {
-      const at = new Date().toISOString();
-      const mine: StoredSwipe = {
-        userId: viewerId,
-        proposalKey: p.key,
-        decision,
-        at,
-        mode: p.mode,
-        compatibility: p.me.compatibility.score,
-        mutualScore: p.mutualScore,
-        proposal: decision === "yes" ? p : undefined,
-      };
-      const added: StoredSwipe[] = [mine];
-      let result: "match" | "pending" | "passed" = decision === "no" ? "passed" : "pending";
+  const [notice, setNoticeRaw] = useState<string | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const setNotice = useCallback((m: string | null) => {
+    setNoticeRaw(m);
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    if (m) noticeTimer.current = setTimeout(() => setNoticeRaw(null), 3600);
+  }, []);
 
-      if (decision === "yes") {
-        // Demo counterpart: says yes when the trade scores well for them.
-        const already = swipesRef.current.some((s) => s.userId === p.them.userId && s.proposalKey === p.key && s.decision === "yes");
-        const theyLikeIt = already || p.them.compatibility.score >= COUNTERPART_YES_THRESHOLD;
-        if (theyLikeIt && !already)
-          added.push({
-            userId: p.them.userId,
-            proposalKey: p.key,
-            decision: "yes",
-            at,
-            mode: p.mode,
-            compatibility: p.them.compatibility.score,
-            mutualScore: p.mutualScore,
-            simulated: true,
-          });
-        if (theyLikeIt) {
-          result = "match";
-          const trade = newTrade(
-            `t-${p.key}`,
-            { userId: viewerId, itemId: p.me.gives.item.id },
-            { userId: p.them.userId, itemId: p.them.gives.item.id },
-          );
-          if (!matchesRef.current.some((m) => m.trade.id === trade.id)) {
-            const rec = { trade, proposal: p };
-            setMatches((m) => [rec, ...m]);
-            persist((b) => b.saveTrade(rec));
-          }
-        }
-      }
-
+  const record = useCallback(
+    (added: StoredSwipe[]) => {
       setSwipes((s) => [
         ...s.filter((x) => !added.some((a) => a.userId === x.userId && a.proposalKey === x.proposalKey)),
         ...added,
@@ -202,7 +184,100 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       persist(async (b) => {
         for (const a of added) await b.saveSwipe(a);
       });
-      return result;
+    },
+    [persist],
+  );
+
+  /** Both sides said yes: open the trade (negotiation starts in Trades). */
+  const openTrade = useCallback(
+    (p: TradeProposal, a: string, b: string) => {
+      const trade = newTrade(`t-${p.key}`, { userId: a, itemId: p.me.gives.item.id }, { userId: b, itemId: p.them.gives.item.id });
+      if (matchesRef.current.some((m) => m.trade.id === trade.id && m.trade.state !== "cancelled")) return;
+      const rec = { trade, proposal: p };
+      setMatches((m) => [rec, ...m.filter((x) => x.trade.id !== trade.id)]);
+      persist((bk) => bk.saveTrade(rec));
+    },
+    [persist],
+  );
+
+  const swipeRecord = (userId: string, p: TradeProposal, decision: "yes" | "no", compat: number, extra: Partial<StoredSwipe> = {}): StoredSwipe => ({
+    userId,
+    proposalKey: p.key,
+    decision,
+    at: new Date().toISOString(),
+    mode: p.mode,
+    compatibility: compat,
+    mutualScore: p.mutualScore,
+    ...extra,
+  });
+
+  const theyWouldAccept = (p: TradeProposal) => p.them.compatibility.score >= COUNTERPART_YES_THRESHOLD;
+
+  const simulateReply: Store["simulateReply"] = useCallback(
+    (p) => {
+      const name = p.them.userId;
+      if (theyWouldAccept(p)) {
+        record([swipeRecord(name, p, "yes", p.them.compatibility.score, { simulated: true })]);
+        openTrade(p, viewerId, name);
+        return "accepted";
+      }
+      record([swipeRecord(name, p, "no", p.them.compatibility.score, { simulated: true })]);
+      return "declined";
+    },
+    [record, openTrade, viewerId],
+  );
+
+  const swipe: Store["swipe"] = useCallback(
+    (p, decision, kind = "trade") => {
+      const liked: LikedProposal = { ...p, likeKind: kind };
+      record([swipeRecord(viewerId, p, decision, p.me.compatibility.score, { proposal: decision === "yes" ? liked : undefined })]);
+      if (decision === "no") return "passed";
+      // Demo counterpart: if this trade works for them, they accept the like
+      // a moment later and the negotiation opens in Trades.
+      if (theyWouldAccept(p)) {
+        const who = p.them.userId;
+        setTimeout(() => {
+          const stillLiked = swipesRef.current.some((s) => s.userId === viewerId && s.proposalKey === p.key && s.decision === "yes");
+          if (!stillLiked) return;
+          record([swipeRecord(who, p, "yes", p.them.compatibility.score, { simulated: true })]);
+          openTrade(liked, viewerId, who);
+          setNotice(`${userName(who)} accepted your like for ${p.them.gives.entry.name}. Negotiate in Trades.`);
+        }, 2500);
+      }
+      return "pending";
+    },
+    [viewerId, record, openTrade, setNotice],
+  );
+
+  const acceptLike: Store["acceptLike"] = useCallback(
+    (p) => {
+      // They liked first (simulated), you accept: both said yes.
+      record([
+        swipeRecord(p.them.userId, p, "yes", p.them.compatibility.score, { simulated: true }),
+        swipeRecord(viewerId, p, "yes", p.me.compatibility.score, { proposal: p }),
+      ]);
+      openTrade(p, viewerId, p.them.userId);
+    },
+    [record, openTrade, viewerId],
+  );
+
+  const changeMyBottle: Store["changeMyBottle"] = useCallback(
+    (tradeId, myItemId) => {
+      const m = matchesRef.current.find((x) => x.trade.id === tradeId);
+      if (!m) return "Trade not found";
+      if (m.trade.state !== "matched") return "You can only change bottles before an offer is made";
+      const meIsA = m.trade.partyA === viewerId;
+      const theirItemId = meIsA ? m.trade.itemB : m.trade.itemA;
+      const p = proposalFor(viewerId, myItemId, theirItemId, m.proposal.mode ?? "balanced");
+      if (!p) return "That bottle can't be traded for theirs (they may already own it)";
+      // Keep the trade's identity; store the proposal from the viewer's side as party A.
+      const next: MatchRecord = {
+        proposal: { ...p, likeKind: likeKindOf(m.proposal) } as LikedProposal,
+        trade: { ...m.trade, partyA: viewerId, partyB: p.them.userId, itemA: myItemId, itemB: theirItemId },
+      };
+      setMatches((ms) => ms.map((x) => (x.trade.id === tradeId ? next : x)));
+      persist((b) => b.saveTrade(next));
+      return null;
     },
     [viewerId, persist],
   );
@@ -315,6 +390,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     swiped,
     sentLikes,
     swipe,
+    acceptLike,
+    simulateReply,
+    changeMyBottle,
+    notice,
+    setNotice,
     undo,
     canUndo: mySwipes.length > 0,
     matches,

@@ -45,7 +45,7 @@ export function ShelfEditor({ items, vals }: { items: ResolvedItem[]; vals: Valu
     <section className="card">
       <div className="card-title">
         <h3>Your {plugin.viz.itemNounPlural}</h3>
-        <span className="subtle">Rate each one 1–5: ratings drive your Preference score</span>
+        <span className="subtle">Rate each one 1–5: ratings shape your recommendations</span>
       </div>
       <div style={{ overflowX: "auto" }}>
         <table className="data">

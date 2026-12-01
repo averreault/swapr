@@ -110,6 +110,27 @@ export function incomingLikesFor(userId: string, opts: { mode: RecommendationMod
     .slice(0, 12);
 }
 
+/**
+ * The proposal for one specific pairing (my bottle for their bottle), e.g.
+ * when someone liked a bottle and the trade's offered bottle changes.
+ */
+export function proposalFor(viewerId: string, myItemId: string, theirItemId: string, mode: RecommendationMode) {
+  return (
+    findTrades({ plugin, catalog, comps, itemsByUser: inventory, viewerId, offerItemIds: [myItemId], mode, limit: 1000, diversify: false }).find(
+      (p) => p.them.gives.item.id === theirItemId,
+    ) ?? null
+  );
+}
+
+/** Best trade proposal involving one of their bottles, for "like this bottle" from My shelf. */
+export function bestProposalForTheirItem(viewerId: string, theirItemId: string, mode: RecommendationMode) {
+  return (
+    findTrades({ plugin, catalog, comps, itemsByUser: inventory, viewerId, mode, limit: 1000, diversify: false }).find(
+      (p) => p.them.gives.item.id === theirItemId,
+    ) ?? null
+  );
+}
+
 /** Catalog-wide recommendations (not limited to what's tradeable right now). */
 export function discoverFor(userId: string, mode: RecommendationMode, limit = 6) {
   const items = resolvedItemsOf(userId);

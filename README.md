@@ -1,5 +1,6 @@
-# QZips (swapr)
+# scent swapr
 
+Built by QZips. 
 A marketplace for trading and selling partly used bottles, with data-driven
 matching and verified exchange. The demo category is **fragrance**. The engine
 doesn't know about any specific category, so other products can plug in later.
@@ -67,11 +68,11 @@ so don't deploy it publicly with real data.
 
 | Screen | What it shows |
 |---|---|
-| **Discover** | Each proposal is two cards side by side: **your bottle** (left) and **theirs** (right), with the deal in the middle: match % for you and for them, who adds cash, and what you pay out of pocket vs. buying the bottle used. Tap a card to flip it: their bottle shows *your* stats (Preference / Value / Discovery with the mode's weights, notes new to you, accord radar vs. your shelf); your bottle shows *theirs*. **Show full breakdown** opens the scent map, radar, season wheel and taste comparison. Modes really change the feed: **Familiar** favors bottles more familiar than new, **Discovery** the reverse, **Balanced** the middle. Chips restrict trades to specific bottles. |
-| **Likes** | Hinge-style "Liked you" grid: collectors who want one of your bottles. Each card shows a picture of their bottle (generated from its concentration, brand tier, fill level and accords until there are real photos) and its name. Tap it to flip to the data: lead scores for your mode, an accord radar against your shelf, a season wheel and the value balance. **Match** opens a trade, **Pass** removes the card, **Details** opens the full breakdown. "You liked" lists your pending right swipes. |
-| **My shelf** | Edit your collection: rate each bottle 1–5, set its trade status, edit size, fill and your price, add or remove bottles. Also: collection value with margin of error, your style, gaps, where your shelf sits on the map, and picks that would round it out. |
-| **Compare** | Any two products head to head, the nearest neighbors (including much cheaper clones), and the note pyramids side by side. |
-| **Trades** | **Trade success** funnel (decided → both said yes → agreed → completed, overall and per mode). Then each trade's lifecycle: offer any cash amount → counter → accept / decline → labels → inbound → verify (yes/no) → settle. Declining ends in "no deal" with **Back to matching**, which reopens Discover for that bottle. |
+| **Discover** | Suggested trades as two cards: **your bottle** (left, static) and **theirs** (right). Tap theirs to flip it to its **scorecard**: brand trust grade, Similarity and Something new you'll like, a short description, the main season and a season wheel (green sprout spring, yellow sun summer, orange leaf fall, light-blue snowflake winter), color-coded Top / Heart / Base notes, and retail price per fl oz. **Pass**, **Like bottle** or **Like trade**: there is no instant trade. A like goes to the other collector, and if they accept, the negotiation opens in Trades. Filter by **Any** bottle or **Select** specific bottles from your whole shelf. Below: why this trade, with a radar of how the bottle fits your collection (your shelf in blue, what it adds in green). |
+| **Likes** | Hinge-style. **Liked you**: collectors who liked one of your bottles. Each card flips to a scorecard (main season and a big season wheel, what you give and get, description, brand trust, color-coded notes). **Accept** starts the negotiation in Trades. **You liked**: your pending likes, with a demo button to simulate the other person's reply. |
+| **My shelf** | Your bottles first (rate 1–5, set trade status, edit size, fill and price, add or remove). Then the scent map, accord profile and season coverage. **To round out your shelf**: tap a suggestion to see its notes and the collectors who have it up for trade, and like their bottle from there. |
+| **Compare** | Any two products head to head: map, accords, seasons, similarity by feature, retail and per fl oz, brand trust, nearest neighbors, and color-coded note pyramids with shared notes marked. |
+| **Trades** | Accepted likes become negotiations, shown with the same cards and scorecard. For a bottle like, choose which of your bottles to offer before the first offer. Then offer / counter / accept with cash, ship to the hub, verify, settle. Team-only success metrics are folded into a collapsed internal section. |
 
 See [`docs/visualization.md`](docs/visualization.md) for the design reasoning
 behind each chart, and [`docs/architecture.md`](docs/architecture.md) for how

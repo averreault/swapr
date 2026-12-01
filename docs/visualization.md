@@ -17,7 +17,13 @@ computes.
 ## Design decisions
 
 - **One color language.** Blue is always *you* (your shelf, what you give).
-  Orange is always *them* (the incoming bottle). Aqua is *after the trade*.
+  Green is always *what a trade adds* (the incoming bottle). Nothing is drawn
+  in red for what you give up. Seasons have their own colors and icons: green
+  sprout = spring, yellow sun = summer, orange leaf = fall, light-blue
+  snowflake = winter. Notes are color-coded by ingredient (cherry red, mango
+  orange, vetiver earthy green) and grouped Top / Heart / Base.
+- **No internal scores in the UI.** Trade compatibility and its Preference /
+  Value / Discovery parts drive ranking but aren't shown to customers.
   There are three series at most, validated for color-vision deficiency on
   both light and dark surfaces. Each chart also has a legend and a direct
   label, so nothing depends on color alone.

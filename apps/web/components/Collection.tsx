@@ -1,11 +1,12 @@
 "use client";
 
-import { readDistribution, type DistributionFeature, type WeightedSetFeature } from "@qzips/core";
+import { type CatalogEntry, type DistributionFeature, type WeightedSetFeature } from "@qzips/core";
 import Link from "next/link";
-import { useMemo } from "react";
-import { axisExtras, labelFor, plugin } from "@/lib/category";
+import { useMemo, useState } from "react";
+import { axisExtras, labelFor, plugin, seasonExtras } from "@/lib/category";
+import { entryMainSeasonDist, MainSeasonBadge, NotePyramid, TrustBadge } from "./Facts";
 import { ChartInfo } from "./TradeParts";
-import { availableFrom, discoverFor, profileOf, resolvedItemsOf, userName, valuationOf } from "@/lib/engine";
+import { availableFrom, bestProposalForTheirItem, discoverFor, profileOf, resolvedItemsOf, tasteSummary, userName, valuationOf } from "@/lib/engine";
 import { useStore } from "@/lib/store";
 import { AccordRadar } from "./viz/AccordRadar";
 import { ScentMap } from "./viz/ScentMap";
@@ -17,10 +18,19 @@ const wheelSpec = plugin.features.find((f) => f.key === plugin.viz.wheelFeatures
 
 export function Collection() {
   const { viewerId, inventoryVersion } = useStore();
+  const [openRec, setOpenRec] = useState<string | null>(null);
   const items = useMemo(() => resolvedItemsOf(viewerId), [viewerId, inventoryVersion]);
   const profile = useMemo(() => profileOf(viewerId), [viewerId, inventoryVersion]);
   // "Round out your shelf" is the Balanced goal: keep fit, add diversity.
-  const recs = useMemo(() => discoverFor(viewerId, "balanced", 5), [viewerId, inventoryVersion]);
+  // Ones you can actually get (someone has them up for trade) come first.
+  const recs = useMemo(
+    () =>
+      discoverFor(viewerId, "balanced", 8)
+        .map((r) => ({ ...r, listed: availableFrom(r.entry.id, viewerId).length > 0 }))
+        .sort((a, b) => Number(b.listed) - Number(a.listed))
+        .slice(0, 5),
+    [viewerId, inventoryVersion],
+  );
   const vals = items.map((r) => valuationOf(r.item));
   const total = vals.reduce((a, v) => ({ est: a.est + v.estimate, lo: a.lo + v.low, hi: a.hi + v.high }), { est: 0, lo: 0, hi: 0 });
   const gaps = [
@@ -41,9 +51,11 @@ export function Collection() {
         </div>
       </section>
 
+      <ShelfEditor items={items} vals={vals} />
+
       <div className="grid-2">
         <section className="card">
-          <div className="card-title"><h3>Where your shelf sits <ChartInfo k="map" /></h3><span className="subtle">Orange: bottles that would round it out</span></div>
+          <div className="card-title"><h3>Where your shelf sits <ChartInfo k="map" /></h3><span className="subtle">Green: bottles that would round it out</span></div>
           <ScentMap mine={items.map((r) => r.entry.id)} incoming={recs.map((r) => r.entry.id)} labelIds={recs.slice(0, 3).map((r) => r.entry.id)} />
         </section>
         <div className="stack">
@@ -57,40 +69,93 @@ export function Collection() {
       <div className="grid-2">
         <section className="card">
           <div className="card-title"><h3>{labelFor(wheelSpec.key)} coverage <ChartInfo k="seasons" /></h3></div>
-          <SeasonWheel
-            categories={wheelSpec.categories}
-            labelFor={(c) => labelFor(wheelSpec.key, c)}
-            mine={profile.distributions[wheelSpec.key] ?? {}}
-            theirs={recs[0] ? readDistribution(recs[0].entry, wheelSpec) : undefined}
-            theirsLabel={recs[0] ? `Top pick: ${recs[0].entry.name}` : undefined}
-            gaps={(profile.gaps[wheelSpec.key] ?? []).map((g) => g.category)}
-          />
+          <div className="bottle-seasons">
+            <MainSeasonBadge dist={profile.distributions[wheelSpec.key] ?? {}} prefix="Your shelf leans" />
+            <SeasonWheel
+              categories={wheelSpec.categories}
+              labelFor={(c) => labelFor(wheelSpec.key, c)}
+              fill={profile.distributions[wheelSpec.key] ?? {}}
+              fillLabel="Your shelf"
+              gaps={(profile.gaps[wheelSpec.key] ?? []).map((g) => g.category)}
+              {...seasonExtras()}
+            />
+          </div>
         </section>
         <section className="card">
           <div className="card-title"><h3>To round out your shelf</h3><Link href="/compare" className="subtle">Compare →</Link></div>
-          <table className="data">
-            <tbody>
-              {recs.map(({ entry, scores }) => {
-                const from = availableFrom(entry.id, viewerId);
-                return (
-                  <tr key={entry.id}>
-                    <td><b>{entry.name}</b><div className="subtle">{entry.brand}</div></td>
-                    <td className="subtle">
-                      {scores.gapFill > 0.25 ? "Fills a gap" : scores.novelty > 0.5 ? "New direction" : "Close to your taste"}
-                      <div>Similarity {Math.round(scores.similarity.overall * 100)} · Something new you'll like {Math.round(scores.serendipity * 100)} · Data {scores.certaintyGrade}</div>
-                    </td>
-                    <td className="subtle" style={{ textAlign: "right" }}>
-                      {from.length ? <span className="pill open">{from.length} up for trade</span> : <span className="pill">Not listed</span>}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="subtle" style={{ marginBottom: 8 }}>Tap a suggestion to see who has it up for trade.</div>
+          <div className="rec-list">
+            {recs.map(({ entry, scores }) => {
+              const from = availableFrom(entry.id, viewerId);
+              const open = openRec === entry.id;
+              return (
+                <div key={entry.id} className={`rec${open ? " open" : ""}`}>
+                  <button className="rec-head" aria-expanded={open} onClick={() => setOpenRec(open ? null : entry.id)}>
+                    <span style={{ minWidth: 0 }}>
+                      <b>{entry.name}</b>
+                      <span className="subtle"> · {entry.brand}</span>
+                      <div className="subtle">
+                        {scores.gapFill > 0.25 ? "Fills a gap" : scores.novelty > 0.5 ? "New direction" : "Close to your taste"} · Similarity {Math.round(scores.similarity.overall * 100)} · Something new you'll like {Math.round(scores.serendipity * 100)}
+                      </div>
+                    </span>
+                    <span className={`pill ${from.length ? "open" : ""}`}>{from.length ? `${from.length} up for trade` : "Not listed"}</span>
+                  </button>
+                  {open && <RecOwners entry={entry} owners={from} viewerId={viewerId} />}
+                </div>
+              );
+            })}
+          </div>
         </section>
       </div>
 
-      <ShelfEditor items={items} vals={vals} />
+    </div>
+  );
+}
+
+/** Collectors who have a suggested bottle up for trade, with a Like button each. */
+function RecOwners({ entry, owners, viewerId }: { entry: CatalogEntry; owners: ReturnType<typeof availableFrom>; viewerId: string }) {
+  const { mode, swipe, swiped, setNotice } = useStore();
+  return (
+    <div className="rec-body">
+      <div className="facts-row" style={{ marginBottom: 8 }}>
+        <MainSeasonBadge dist={entryMainSeasonDist(entry)} />
+        <TrustBadge entry={entry} />
+      </div>
+      <NotePyramid entry={entry} forUser={viewerId} compact />
+      {owners.length === 0 ? (
+        <p className="subtle" style={{ marginBottom: 0 }}>Nobody has this one up for trade right now.</p>
+      ) : (
+        <div className="owner-list">
+          {owners.map(({ userId, item }) => {
+            const p = bestProposalForTheirItem(viewerId, item.id, mode);
+            const liked = p ? swiped.has(p.key) : false;
+            const v = valuationOf(item);
+            return (
+              <div key={item.id} className="owner-row">
+                <span style={{ minWidth: 0 }}>
+                  <b>{userName(userId)}</b>
+                  <div className="subtle">{tasteSummary(userId)}</div>
+                  <div className="subtle tabular">{Math.round(item.fill * 100)}% of {item.size} {plugin.valuation.unit} · ≈ ${Math.round(v.estimate)}{p ? ` · for your ${p.me.gives.entry.name}` : ""}</div>
+                </span>
+                {p ? (
+                  <button
+                    className="btn btn-like btn-sm"
+                    disabled={liked}
+                    onClick={() => {
+                      swipe(p, "yes", "bottle");
+                      setNotice(`You liked ${userName(userId)}'s ${entry.name}. If they accept, you'll negotiate in Trades.`);
+                    }}
+                  >
+                    {liked ? "Liked ✓" : `♡ Like ${plugin.viz.itemNoun}`}
+                  </button>
+                ) : (
+                  <span className="subtle" title="None of your bottles work as a trade for theirs yet">No match yet</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

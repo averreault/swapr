@@ -1,17 +1,15 @@
 "use client";
 
-import { readDistribution, type DistributionFeature, type TradeProposal, type WeightedSetFeature } from "@qzips/core";
+import type { TradeProposal } from "@qzips/core";
 import { useState, type MouseEvent, type ReactNode } from "react";
-import { axisExtras, CategoryChip, itemSubtitle, labelFor, plugin } from "@/lib/category";
-import { profileOf, userName } from "@/lib/engine";
+import { CategoryChip, itemSubtitle, plugin } from "@/lib/category";
+import { userName } from "@/lib/engine";
+import { likeKindOf } from "@/lib/store";
 import { BottleArt } from "./BottleArt";
-import { ScoreInfo, scoreChips, Swatch, topTags } from "./TradeParts";
-import { AccordRadar } from "./viz/AccordRadar";
-import { SeasonWheel } from "./viz/SeasonWheel";
+import { BottleSeasons, Description, entryMainSeasonDist, MainSeasonBadge, NotePyramid, TrustBadge } from "./Facts";
+import { Swatch, topTags } from "./TradeParts";
 
-const radarSpec = plugin.features.find((f) => f.key === plugin.viz.radarFeature) as WeightedSetFeature;
-const wheelSpec = plugin.features.find((f) => f.key === plugin.viz.wheelFeatures[0]) as DistributionFeature;
-const money = (v: number) => `$${Math.round(v)}`;
+const money = (v: number) => `$${Math.round(Math.abs(v))}`;
 
 interface Props {
   proposal: TradeProposal;
@@ -22,16 +20,14 @@ interface Props {
 }
 
 /**
- * Hinge-style like card. Front: the bottle you'd get, its name and who liked
- * you. Click (or Enter/Space) flips it to the data: lead scores for the
- * current mode, accord radar against your shelf, season wheel and the value
- * balance.
+ * Hinge-style like card. Front: the bottle, its name and who liked you.
+ * Tap to flip to its scorecard: main season and a big season wheel, what you
+ * give and get, a short description, brand trust and the color-coded notes.
  */
 export function LikeCard({ proposal: p, viewerId, direction, actions }: Props) {
   const [flipped, setFlipped] = useState(false);
   const incoming = p.them.gives;
-  const { lead } = scoreChips(p);
-  const profile = profileOf(viewerId);
+  const entry = incoming.entry;
   const flip = () => setFlipped((f) => !f);
   // Clicking empty space on the back flips it too; charts and buttons don't.
   const backClick = (e: MouseEvent) => {
@@ -39,9 +35,11 @@ export function LikeCard({ proposal: p, viewerId, direction, actions }: Props) {
     flip();
   };
   const cash = p.suggestedCash;
+  const who = userName(p.them.userId);
+  const kind = likeKindOf(p);
 
   return (
-    <div className={`flip${flipped ? " flipped" : ""}`}>
+    <div className={`flip like-flip${flipped ? " flipped" : ""}`}>
       <div className="flip-inner">
         {/* ---------- front ---------- */}
         <button
@@ -49,93 +47,61 @@ export function LikeCard({ proposal: p, viewerId, direction, actions }: Props) {
           className="face front card"
           onClick={flip}
           inert={flipped}
-          aria-label={`${incoming.entry.name} by ${incoming.entry.brand}, from ${userName(p.them.userId)}. Show the data.`}
+          aria-label={`${entry.name} by ${entry.brand}, from ${who}. Show its scorecard.`}
         >
-          <Swatch entry={incoming.entry}>
+          <Swatch entry={entry}>
             <span className="owner">
-              {direction === "incoming" ? `♥ ${userName(p.them.userId)} liked you` : `You liked · ${userName(p.them.userId)}`}
+              {direction === "incoming" ? `♥ ${who} liked you` : `You liked ${kind === "bottle" ? "this bottle" : "this trade"} · ${who}`}
             </span>
-            <div className="art"><BottleArt entry={incoming.entry} fill={incoming.item.fill} size={190} /></div>
+            <div className="art"><BottleArt entry={entry} fill={incoming.item.fill} size={190} /></div>
           </Swatch>
           <div className="front-body">
-            <div className="eyebrow">{incoming.entry.brand}</div>
-            <h2>{incoming.entry.name}</h2>
-            <div className="subtle">{itemSubtitle(incoming.entry.meta)} · {Math.round(incoming.item.fill * 100)}% of {incoming.item.size} {plugin.valuation.unit}</div>
+            <div className="eyebrow">{entry.brand}</div>
+            <h2>{entry.name}</h2>
+            <div className="subtle">{itemSubtitle(entry.meta)} · {Math.round(incoming.item.fill * 100)}% of {incoming.item.size} {plugin.valuation.unit}</div>
             <div className="row" style={{ marginTop: 10, justifyContent: "space-between" }}>
               <span className="muted" style={{ fontSize: 13 }}>
                 {direction === "incoming" ? "Wants" : "For"} your <b style={{ color: "var(--ink)" }}>{p.me.gives.entry.name}</b>
               </span>
-              <span className="pill open tabular">{lead[0]!.value}% compatible</span>
+              <MainSeasonBadge dist={entryMainSeasonDist(entry)} />
             </div>
             <div className="note-chips" style={{ marginTop: 12 }}>
-              {topTags(incoming.entry).map((t) => (
-                <CategoryChip key={t} featureKey={radarSpec.key} category={t} />
-              ))}
+              {topTags(entry).map((t) => <CategoryChip key={t} featureKey={plugin.viz.radarFeature} category={t} />)}
             </div>
-            <div className="flip-hint">Tap to see the data ↻</div>
+            <div className="flip-hint">Tap for the scorecard ↻</div>
           </div>
         </button>
 
-        {/* ---------- back ---------- */}
-        <div className="face back card" inert={!flipped} onClick={backClick}>
+        {/* ---------- back: scorecard ---------- */}
+        <div className="face back card scorecard" inert={!flipped} onClick={backClick}>
           <div className="row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}>
             <div style={{ minWidth: 0 }}>
-              <div className="eyebrow">{userName(p.them.userId)}'s {incoming.entry.name}</div>
-              <div className="subtle">for your {p.me.gives.entry.name}</div>
+              <div className="eyebrow">{who}'s {entry.name}</div>
+              <div className="subtle">{entry.brand}</div>
             </div>
             <button className="btn icon" onClick={flip} aria-label="Show the bottle">↻</button>
           </div>
 
-          <div className="lead-scores" style={{ gridTemplateColumns: `repeat(${lead.length}, 1fr)` }}>
-            {lead.map((c) => (
-              <div className="lead-score compact" key={c.key}>
-                <b className="tabular">{c.value}<small>%</small></b>
-                <span>{c.label}</span>
-                <ScoreInfo k={c.key} />
-              </div>
-            ))}
-          </div>
+          {flipped && <BottleSeasons entry={entry} />}
 
-          <AccordRadar
-            compact
-            {...axisExtras(radarSpec.key)}
-            axes={radarSpec.vocabulary}
-            labelFor={(a) => labelFor(radarSpec.key, a)}
-            series={[
-              { id: "now", label: "Your shelf", color: "var(--mine)", values: profile.weightedSets[radarSpec.key] ?? {}, area: true },
-              { id: "in", label: incoming.entry.name, color: "var(--theirs)", values: (incoming.entry.features[radarSpec.key] ?? {}) as Record<string, number> },
-            ]}
-          />
-
-          <div className="back-row">
-            <div style={{ width: "50%" }}>
-              <SeasonWheel
-                compact
-                categories={wheelSpec.categories}
-                labelFor={(c) => labelFor(wheelSpec.key, c)}
-                mine={profile.distributions[wheelSpec.key] ?? {}}
-                theirs={readDistribution(incoming.entry, wheelSpec)}
-                gaps={(profile.gaps[wheelSpec.key] ?? []).map((g) => g.category)}
-                mineLabel="You"
-                theirsLabel="This"
-              />
-              <div className="subtle wheel-key">
-                <span><span className="key" style={{ background: "var(--mine)" }} />you</span>
-                <span><span className="key" style={{ background: "var(--theirs-wash)", outline: "1.5px solid var(--theirs)" }} />this</span>
-              </div>
-            </div>
-            <div className="value-mini">
-
+          <div className="give-get">
+            <div>
               <div className="subtle">You give</div>
-              <b className="tabular">{money(p.me.givesValue.estimate)}</b>
-              <div className="subtle" style={{ marginTop: 6 }}>You get</div>
-              <b className="tabular">{money(p.them.givesValue.estimate)}</b>
-              <div style={{ marginTop: 8, fontSize: 13, fontWeight: 600 }}>
-                {cash === 0 ? "Even trade" : cash > 0 ? `You add ${money(cash)}` : `They add ${money(-cash)}`}
-              </div>
-              <div className="subtle">Data {p.me.receivesScores.certaintyGrade}</div>
+              <b>{p.me.gives.entry.name}</b>
+              <div className="subtle tabular">≈ {money(p.me.givesValue.estimate)}</div>
             </div>
+            <div className="give-get-arrow" aria-hidden>⇄</div>
+            <div>
+              <div className="subtle">You get</div>
+              <b>{entry.name}</b>
+              <div className="subtle tabular">≈ {money(p.them.givesValue.estimate)}</div>
+            </div>
+            <div className="give-get-cash">{cash === 0 ? "Even trade" : cash > 0 ? `You add ${money(cash)}` : `They add ${money(cash)}`}</div>
           </div>
+
+          <div className="facts-row"><TrustBadge entry={entry} /></div>
+          <Description entry={entry} clamp={3} />
+          {flipped && <NotePyramid entry={entry} forUser={viewerId} excludeItemId={p.me.gives.item.id} compact />}
 
           {actions && <div className="row like-actions">{actions}</div>}
         </div>

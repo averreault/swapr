@@ -16,7 +16,7 @@ const LINKS = [
 
 export function Nav() {
   const path = usePathname();
-  const { viewerId, setViewerId, matches, mode, swiped, inventoryVersion, saveError } = useStore();
+  const { viewerId, setViewerId, matches, mode, swiped, inventoryVersion, saveError, notice } = useStore();
   const likeCount = useMemo(() => {
     const matched = new Set(matches.map((m) => m.proposal.key));
     return incomingLikesFor(viewerId, { mode }).filter((p) => !swiped.has(p.key) && !matched.has(p.key)).length;
@@ -30,7 +30,7 @@ export function Nav() {
   return (
     <>
     <header className="topbar">
-      <Link href="/" className="brand">Q<span>Zips</span></Link>
+      <Link href="/" className="brand" aria-label="scent swapr, home"><span className="brand-scent">scent</span> swapr</Link>
       <nav className="nav" aria-label="Main">
         {LINKS.map((l) => (
           <Link key={l.href} href={l.href} aria-current={path === l.href ? "page" : undefined}>
@@ -51,6 +51,11 @@ export function Nav() {
       </label>
     </header>
     {saveError && <div className="banner bad" role="alert" style={{ marginBottom: 16 }}>Couldn't save your last change: {saveError}</div>}
+    {notice && (
+      <div className="toast" role="status">
+        {notice} {notice.includes("Trades") && <Link href="/trades" style={{ textDecoration: "underline" }}>Open Trades →</Link>}
+      </div>
+    )}
     </>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { readTags, readWeighted, type CatalogEntry, type Compatibility, type TradeProposal } from "@qzips/core";
+import { readTags, readWeighted, type CatalogEntry } from "@qzips/core";
 import { featureDescription, labelFor, plugin } from "@/lib/category";
 import { CHART_INFO, SCORE_INFO } from "@/lib/info";
 import { InfoTip } from "./InfoTip";
@@ -62,37 +62,6 @@ export function NoteDiff({ userId, entry, excludeItemId, compact, who = "you" }:
   );
 }
 
-const pct = (x: number) => Math.round(x * 100);
-
-const PARTS = [
-  { key: "preference", label: "Preference", hint: "How likely you are to enjoy it: your ratings, similar notes and seasons, and brands you like" },
-  { key: "value", label: "Value", hint: "How fair the trade is: both bottles valued from retail, resale comps, size, fill and the owners' prices" },
-  { key: "discovery", label: "Discovery", hint: "How much it adds: notes and a brand you don't own yet, and seasons your shelf is missing" },
-] as const;
-
-/**
- * Trade Compatibility Score parts: each part's score and how much it counts
- * in the mode (Balanced = 40 / 35 / 25).
- */
-export function CompatBars({ c }: { c: Compatibility }) {
-  return (
-    <div className="compat-parts">
-      {PARTS.map((part) => (
-        <div className="compat-part" key={part.key}>
-          <span className="compat-label">{part.label} <ScoreInfo k={part.key} /></span>
-          <div className="bar-track" aria-hidden><div className="bar-fill" style={{ width: `${pct(c[part.key])}%` }} /></div>
-          <span className="tabular compat-val">{pct(c[part.key])}</span>
-          <span className="subtle tabular compat-w">×{pct(c.weights[part.key])}%</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/**
- * Secondary score chips under the compatibility breakdown. The headline is
- * always the Trade Compatibility Score.
- */
 /** The ⓘ for a score chip. */
 export function ScoreInfo({ k }: { k: string }) {
   const info = SCORE_INFO[k];
@@ -126,13 +95,4 @@ export function ChartInfo({ k }: { k: keyof typeof CHART_INFO }) {
       <div>{info.body}</div>
     </InfoTip>
   );
-}
-
-export function scoreChips(p: TradeProposal) {
-  const s = p.me.receivesScores;
-  const similarity = { key: "similarity", label: "Similarity", value: `${Math.round(s.similarity.overall * 100)}`, hint: "How close it is to your overall taste (all your bottles, weighted by how much you love them)" };
-  const fresh = { key: "new", label: "Something new you'll like", value: `${Math.round(s.serendipity * 100)}`, hint: "Fits your taste without duplicating what you own" };
-  const data = { key: "data", label: "Data", value: s.certaintyGrade, hint: "How much community data backs the notes and reviews (A–F)" };
-  const compat = { key: "compat", label: "Trade compatibility", value: `${pct(p.me.compatibility.score)}`, hint: "Weighted Preference + Value + Discovery for the selected mode" };
-  return { lead: [compat], rest: [similarity, fresh, data] };
 }

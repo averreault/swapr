@@ -57,6 +57,12 @@ export interface MatchInput {
   offerItemIds?: readonly string[];
   mode?: RecommendationMode;
   limit?: number;
+  /**
+   * Default true: one card per fragrance, spread across my outgoing items
+   * (the Discover feed). false: every pairing, best first (for looking up a
+   * specific bottle's best trade).
+   */
+  diversify?: boolean;
 }
 
 export const proposalKey = (a: string, b: string) => [a, b].sort().join("~");
@@ -109,10 +115,14 @@ export function findTrades(input: MatchInput): TradeProposal[] {
   const myItems = resolve(itemsByUser.get(viewerId) ?? [], catalog);
   const myCatalogIds = new Set(myItems.map((r) => r.entry.id));
   const offer = new Set(input.offerItemIds ?? []);
-  const myTradeable = myItems.filter(
-    (r) =>
-      AVAILABILITY_BOOST[r.item.availability] > 0 && (offer.size === 0 || offer.has(r.item.id)),
-  );
+  // An explicit selection can include any of my items, even ones marked
+  // "keep": choosing it is the owner saying they'd trade it after all.
+  const myTradeable =
+    offer.size > 0
+      ? myItems.filter((r) => offer.has(r.item.id))
+      : myItems.filter((r) => AVAILABILITY_BOOST[r.item.availability] > 0);
+  const myWillingness = (r: ResolvedItem) =>
+    offer.has(r.item.id) ? Math.max(AVAILABILITY_BOOST[r.item.availability], AVAILABILITY_BOOST["open-to-trade"]) : AVAILABILITY_BOOST[r.item.availability];
 
   const valueCache = new Map<string, Valuation>();
   const valueOf = (r: ResolvedItem) => {
@@ -163,7 +173,7 @@ export function findTrades(input: MatchInput): TradeProposal[] {
         const myCompat = compatibilityScore(forMe, fairness, mode);
         const theirCompat = compatibilityScore(forThemAdj, fairness, "balanced");
         const willingness =
-          AVAILABILITY_BOOST[mine.item.availability] * AVAILABILITY_BOOST[theirs.item.availability];
+          myWillingness(mine) * AVAILABILITY_BOOST[theirs.item.availability];
         // Harmonic mean: a trade only ranks high when it's good for BOTH sides.
         const mutualScore =
           harmonic(myCompat.score, theirCompat.score) * (0.85 + 0.15 * willingness) * laneFit(mode, forMe);
@@ -182,6 +192,7 @@ export function findTrades(input: MatchInput): TradeProposal[] {
     }
   }
 
+  if (input.diversify === false) return all.sort((a, b) => b.mutualScore - a.mutualScore).slice(0, input.limit ?? 30);
   return diversify(all, input.limit ?? 30);
 }
 

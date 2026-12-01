@@ -3,9 +3,9 @@
 import { profileAfterTrade, type CollectionProfile, type DistributionFeature, type TradeProposal, type WeightedSetFeature } from "@qzips/core";
 import { readDistribution } from "@qzips/core";
 import { useMemo, useState } from "react";
-import { axisExtras, labelFor, plugin } from "@/lib/category";
+import { axisExtras, labelFor, plugin, seasonExtras } from "@/lib/category";
 import { ChartInfo, FeatureInfo } from "./TradeParts";
-import { catalog, profileOf, resolvedItemsOf, userName } from "@/lib/engine";
+import { catalog, profileOf, resolvedItemsOf } from "@/lib/engine";
 import { useStore } from "@/lib/store";
 import { AccordRadar } from "./viz/AccordRadar";
 import { ScentMap } from "./viz/ScentMap";
@@ -65,49 +65,46 @@ export function TradeInsight({ proposal: p, viewerId, collapsible = false }: { p
           </div>
           {collapsible && (
             <button className="btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-              {open ? "Hide charts" : "Show full breakdown"}
+              {open ? "Hide details" : "More details"}
             </button>
           )}
         </div>
         <ul style={{ margin: "0 0 12px", paddingLeft: 18 }}>
           {lines.map((l) => <li key={l}>{l}</li>)}
-          <li className="muted">
-            Trade compatibility for {userName(p.them.userId)}: {Math.round(p.them.compatibility.score * 100)}% (preference {Math.round(p.them.compatibility.preference * 100)}, value {Math.round(p.them.compatibility.value * 100)}, discovery {Math.round(p.them.compatibility.discovery * 100)})
-          </li>
         </ul>
-        {open && (
-          <>
-            <div className="row subtle" style={{ gap: 6, marginBottom: 4 }}>How to read the map <ChartInfo k="map" /></div>
-            <ScentMap mine={items.map((r) => r.entry.id)} leaving={p.me.gives.entry.id} incoming={[incoming.id]} />
-          </>
-        )}
-      </section>
-      {open && <>
-
-      <div className="grid-2">
-        <section className="card">
-          <div className="card-title"><h3>Accord profile</h3></div>
+        {/* How it fits your collection: your shelf, plus what this bottle adds (green). */}
+        <div className="fit-radar">
+          <h3 style={{ marginBottom: 4 }}>How {incoming.name} fits your collection</h3>
+          <div className="subtle" style={{ marginBottom: 6 }}>Blue is your shelf today; green is what this {plugin.viz.itemNoun} brings.</div>
           <AccordRadar
             {...axisExtras(radarSpec.key)}
             axes={radarSpec.vocabulary}
             labelFor={(a) => labelFor(radarSpec.key, a)}
             series={[
-              { id: "now", label: "Your shelf now", color: "var(--mine)", values: before.weightedSets[radarSpec.key] ?? {}, area: true },
-              { id: "in", label: incoming.name, color: "var(--theirs)", values: (incoming.features[radarSpec.key] ?? {}) as Record<string, number> },
-              { id: "after", label: "After trade", color: "var(--after)", values: after.weightedSets[radarSpec.key] ?? {} },
+              { id: "now", label: "Your shelf", color: "var(--mine)", values: before.weightedSets[radarSpec.key] ?? {}, area: true },
+              { id: "in", label: `${incoming.name} adds`, color: "var(--theirs)", values: (incoming.features[radarSpec.key] ?? {}) as Record<string, number> },
             ]}
           />
+        </div>
+      </section>
+      {open && <>
+
+      <div className="grid-2">
+        <section className="card">
+          <div className="card-title"><h3>Where it sits <ChartInfo k="map" /></h3></div>
+          <ScentMap mine={items.map((r) => r.entry.id)} leaving={p.me.gives.entry.id} incoming={[incoming.id]} />
         </section>
         <section className="card">
           <div className="card-title"><h3>{labelFor(wheelSpec.key)} coverage <ChartInfo k="seasons" /></h3></div>
           <SeasonWheel
             categories={wheelSpec.categories}
             labelFor={(c) => labelFor(wheelSpec.key, c)}
-            mine={before.distributions[wheelSpec.key] ?? {}}
-            theirs={readDistribution(incoming, wheelSpec)}
-            after={after.distributions[wheelSpec.key]}
+            fill={before.distributions[wheelSpec.key] ?? {}}
+            fillLabel="Your shelf"
+            outline={readDistribution(incoming, wheelSpec)}
+            outlineLabel={incoming.name}
             gaps={(before.gaps[wheelSpec.key] ?? []).map((g) => g.category)}
-            theirsLabel={incoming.name}
+            {...seasonExtras()}
           />
         </section>
       </div>

@@ -3,7 +3,7 @@
 import type { TradeProposal } from "@qzips/core";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MODE_COPY } from "@/lib/category";
+import { plugin } from "@/lib/category";
 import { incomingLikesFor, userName } from "@/lib/engine";
 import { useStore } from "@/lib/store";
 import { LikeCard } from "./LikeCard";
@@ -15,7 +15,7 @@ import { TradeInsight } from "./TradeInsight";
  * data. Matching opens a trade; passing removes the card.
  */
 export function Likes() {
-  const { viewerId, mode, swiped, swipe, sentLikes, matches, inventoryVersion } = useStore();
+  const { viewerId, mode, swiped, swipe, acceptLike, simulateReply, sentLikes, matches, inventoryVersion } = useStore();
   const [tab, setTab] = useState<"incoming" | "sent">("incoming");
   const [detail, setDetail] = useState<TradeProposal | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -33,10 +33,15 @@ export function Likes() {
     if (detail) detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [detail]);
 
-  const decide = (p: TradeProposal, d: "yes" | "no") => {
-    const r = swipe(p, d);
+  const decide = (p: TradeProposal, d: "accept" | "pass") => {
     if (detail?.key === p.key) setDetail(null);
-    if (r === "match") flash(`It's a match with ${userName(p.them.userId)}! Find it in Trades.`);
+    if (d === "pass") return void swipe(p, "no");
+    acceptLike(p);
+    flash(`You accepted ${userName(p.them.userId)}'s like. Negotiate the details in Trades.`);
+  };
+  const reply = (p: TradeProposal) => {
+    const r = simulateReply(p);
+    flash(r === "accepted" ? `${userName(p.them.userId)} accepted your like. Negotiate in Trades.` : `${userName(p.them.userId)} passed on this one.`);
   };
   const flash = (m: string) => {
     setToast(m);
@@ -49,7 +54,7 @@ export function Likes() {
         <div className="row" style={{ justifyContent: "space-between" }}>
           <div>
             <h1>Likes</h1>
-            <div className="subtle">Tap a card to flip it and see how the bottle fits your shelf. Scores follow your {MODE_COPY[mode].label} mode from Discover.</div>
+            <div className="subtle">Tap a card to flip it to its scorecard. Accept a like to start negotiating in Trades.</div>
           </div>
           <div className="modes tabs" role="tablist" aria-label="Likes">
             <button role="tab" className="mode" aria-checked={tab === "incoming"} aria-selected={tab === "incoming"} onClick={() => setTab("incoming")}>
@@ -68,7 +73,7 @@ export function Likes() {
           <p className="muted">
             {tab === "incoming"
               ? "Mark more bottles as open to trade, or check back later."
-              : <>Swipe right in <Link href="/">Discover</Link>. Likes that haven't matched yet wait here.</>}
+              : <>Like a {plugin.viz.itemNoun} or a trade in <Link href="/">Discover</Link>. Likes wait here until the other collector answers.</>}
           </p>
         </section>
       ) : (
@@ -82,14 +87,14 @@ export function Likes() {
               actions={
                 tab === "incoming" ? (
                   <>
-                    <button className="btn" onClick={() => decide(p, "no")}>✕ Pass</button>
+                    <button className="btn" onClick={() => decide(p, "pass")}>✕ Pass</button>
                     <button className="btn" onClick={() => setDetail(p)}>Details</button>
-                    <button className="btn btn-primary" onClick={() => decide(p, "yes")}>♥ Match</button>
+                    <button className="btn btn-primary" onClick={() => decide(p, "accept")}>♥ Accept</button>
                   </>
                 ) : (
                   <>
-                    <span className="subtle">Waiting for {userName(p.them.userId)}</span>
                     <button className="btn" onClick={() => setDetail(p)}>Details</button>
+                    <button className="btn" onClick={() => reply(p)} title="Demo: have them answer now">Simulate reply</button>
                   </>
                 )
               }
