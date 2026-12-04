@@ -1,0 +1,27 @@
+# scent swapr: change log
+
+Every change made while iterating on the app, oldest first, with what it
+aimed to fix. Commit hashes are on `main`.
+
+| # | Commit | Change | What it aimed to fix |
+|---|---|---|---|
+| 1 | `0a07963` | Category-agnostic core and fragrance plugin | Gave the platform a reusable engine (matching, valuation, scoring) so other product categories can plug in later. |
+| 2 | `2377ab3` | Discovery and comparison web demo, DB schema, docs | Turned the plan into something you can click through, with the scent map, accord radar, season wheel and trade cards. |
+| 3 | `abbab98` | Team catalog from `data/*.csv`; Familiar / Balanced / Discovery modes | Replaced placeholder data with the team's catalog and let users choose between "something familiar" and "something new". |
+| 4 | `9a6a65d` | Users and collections from `data/*.csv` | Replaced demo personas with the team's real users and bottles. |
+| 5 | `e8b5f72` | Hinge-style Likes with flip cards | Added the likes list where tapping a card flips it to the data. |
+| 6 | `6008538` | Compatibility score, shelf editing, Supabase, negotiation *(PR #1)* | Added the trade compatibility score, editable shelves, saved data and cash negotiation. |
+| 7 | `ec4c191` | Side-by-side trade cards, distinct modes, bug fixes *(PR #1)* | Showed both bottles in a trade side by side and made the three modes give clearly different results. |
+| 8 | `dec973a` | Info tooltips and cartoon accord icons | Explained what each score, feature and chart means. |
+| 9 | `04aa1a1` | Accord pictures only inside each accord's tooltip | Kept the charts clean by showing each accord's picture only when you hover its ⓘ. |
+| 10 | `ae87ab0` | Merge PR #1 and carry tooltips onto the new cards | Combined the two lines of work without losing either. |
+| 11 | `6c74100` | Like-based flow, scorecards, rename to **scent swapr** | Replaced instant trades with likes, added season icons and color-coded notes, hid internal scores, and renamed the app. |
+| 12 | `1912655` | Equal-size trade cards, like-bottle only, scorecard polish | Made both trade cards the same size, allowed liking bottles only, and tidied the scorecard (rating, fit graph, ➕ pros). |
+| 13 | `5fd302f` | Fix auto-approved likes; drop brand trust and season wheel from scorecards | Stopped likes turning into trades by themselves, and simplified the scorecard. |
+| 14 | `ad0fa9c` | Fit graph above the notes; colored dominant-accord labels | Put the most useful chart first and replaced the yellow highlight with colored text. |
+| 15 | `70b8bfd` | Likes as a real inbox; small visual fixes | Made a like reach the other person to accept or pass, instead of a fake inbox that every user started with. |
+| 16 | `2152d07` | Pending / Closed trades, cash input fix, "We think you might love" | Separated finished trades from active ones, stopped the cash field resetting to "Even swap", and added Hinge-style top picks. |
+
+Data updates from the team (not app changes): `319f547` data, `eea06b4`
+catalog init, `8eb5ab0` trust scores, `ae4cfb3` full data, `5e6bd29` push
+new data.
