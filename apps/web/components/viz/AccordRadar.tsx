@@ -217,7 +217,7 @@ export function AccordRadar({
         {series.map((s) => (
           <span key={s.id}><i style={{ background: s.color }} />{s.label}</span>
         ))}
-        {normalize && !compact && <span className="subtle">Shapes scaled to each one's strongest accord</span>}
+        {normalize && !compact && <span className="subtle">Shapes scaled to each one's strongest axis</span>}
       </div>
     </div>
   );

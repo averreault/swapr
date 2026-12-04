@@ -30,8 +30,25 @@ A category is a `CategoryPlugin` (`core/types.ts`) plus a data loader:
 3. **Viz hints.** Which feature the radar draws, which the wheel draws, and
    the item nouns.
 4. **Adapter.** Map that category's DB rows to `CatalogEntry` and `OwnedItem`.
-5. Swap the import in `apps/web/lib/category.ts`. No other web file names the
-   category.
+5. **Web UI.** Write a `CategoryUI` (`apps/web/categories/types.ts`): wording,
+   labels, colors, the item picture, the wheel's icons, amount text ("3 bottles
+   · 98% condition"), price facts and any extra scorecard facts. See
+   `categories/fragrance.tsx` and `categories/wine.tsx`.
+6. **Register it** in `apps/web/lib/categories.ts` (id, logo word, tagline),
+   `apps/web/lib/category.tsx` (the registry) and `apps/web/lib/db-schema.ts`
+   (its Supabase tables). Add a theme under `:root[data-category="…"]` in
+   `globals.css` if it should look different. No component names a category.
+
+### How switching works
+
+The active category is stored in the browser (`swapr:category` in
+localStorage) and read once when the app's modules load. Switching saves the
+choice and reloads, so the engine, charts and copy all start cleanly. Because
+the server can't see localStorage, `CategoryGate` renders the app only after
+mount, and an inline head script sets `<html data-category>` before first
+paint so the theme doesn't flash. Each category saves separately (its own
+localStorage key; on Supabase its own tables, chosen by the
+`x-swapr-category` header).
 
 Sneakers, for example: `weighted-set` style tags (runner, court, chunky…),
 `distribution` over seasons, `scalar` condition (DS → beater), and `tags` for

@@ -2,7 +2,7 @@
 
 import { readDistribution, readTagGroups, type DistributionFeature, type WeightedSetFeature } from "@qzips/core";
 import { useMemo, useState } from "react";
-import { axisExtras, itemSubtitle, labelFor, plugin, retailFacts, seasonExtras } from "@/lib/category";
+import { axisExtras, labelFor, plugin, ui, wheelExtras } from "@/lib/category";
 import { dominantAccords, NoteChip } from "./Facts";
 import { ChartInfo } from "./TradeParts";
 import { catalog, compareEntries, entries } from "@/lib/engine";
@@ -20,9 +20,9 @@ const sorted = [...entries].sort((a, b) => a.name.localeCompare(b.name));
  * Pick from the dropdowns or click dots on the map (fills A, then B).
  */
 export function Compare() {
-  // Default pair: a known designer scent and its budget clone.
-  const [a, setA] = useState(() => entries.find((e) => e.name === "Sauvage Elixir")?.id ?? entries[0]!.id);
-  const [b, setB] = useState(() => entries.find((e) => e.name === "Asad")?.id ?? entries[1]!.id);
+  // Default pair from the category (e.g. a designer scent and its budget clone).
+  const [a, setA] = useState(() => entries.find((e) => e.name === ui.compareDefaults[0])?.id ?? entries[0]!.id);
+  const [b, setB] = useState(() => entries.find((e) => e.name === ui.compareDefaults[1])?.id ?? entries[1]!.id);
   const [next, setNext] = useState<"a" | "b">("a");
   const A = catalog.get(a)!;
   const B = catalog.get(b)!;
@@ -79,11 +79,11 @@ export function Compare() {
 
       <div className="grid-2">
         <section className="card">
-          <div className="card-title"><h3>Map <ChartInfo k="map" /></h3><span className="subtle">Click a dot to set {next === "a" ? "the blue" : "the orange"} pick</span></div>
+          <div className="card-title"><h3>Map <ChartInfo k="map" /></h3><span className="subtle">Click a dot to set {next === "a" ? "the blue" : "the green"} pick</span></div>
           <ScentMap mine={[a]} incoming={[b]} labelIds={[a, b]} territory={false} onSelect={pick} legend={{ mine: A.name, incoming: B.name }} />
         </section>
         <section className="card">
-          <div className="card-title"><h3>Accords</h3></div>
+          <div className="card-title"><h3>{labelFor(radarSpec.key)}</h3></div>
           <AccordRadar
             {...axisExtras(radarSpec.key)}
             axes={radarSpec.vocabulary}
@@ -92,7 +92,7 @@ export function Compare() {
               ...dominantAccords((A.features[radarSpec.key] ?? {}) as Record<string, number>, 2),
               ...dominantAccords((B.features[radarSpec.key] ?? {}) as Record<string, number>, 2),
             ])]}
-            highlightLabel="Dominant accords of each"
+            highlightLabel={`Dominant ${ui.words.radar} of each`}
             series={[
               { id: "a", label: A.name, color: "var(--mine)", values: (A.features[radarSpec.key] ?? {}) as Record<string, number>, area: true },
               { id: "b", label: B.name, color: "var(--theirs)", values: (B.features[radarSpec.key] ?? {}) as Record<string, number> },
@@ -112,7 +112,7 @@ export function Compare() {
             fillLabel={A.name}
             outline={readDistribution(B, wheelSpec)}
             outlineLabel={B.name}
-            {...seasonExtras()}
+            {...wheelExtras()}
           />
         </section>
         <section className="card">
@@ -121,10 +121,9 @@ export function Compare() {
           <table className="data" style={{ marginTop: 14 }}>
             <thead><tr><th /><th>{A.name}</th><th>{B.name}</th></tr></thead>
             <tbody>
-              <tr><td className="subtle">Retail</td><td className="tabular">${retailFacts(A).price} · {retailFacts(A).sizeMl} ml</td><td className="tabular">${retailFacts(B).price} · {retailFacts(B).sizeMl} ml</td></tr>
-              <tr><td className="subtle">Per fl oz</td><td className="tabular">${retailFacts(A).perOz.toFixed(2)}</td><td className="tabular">${retailFacts(B).perOz.toFixed(2)}</td></tr>
-              <tr><td className="subtle">Type</td><td>{itemSubtitle(A.meta)}</td><td>{itemSubtitle(B.meta)}</td></tr>
-              <tr><td className="subtle">Rating</td><td className="tabular">{A.meta?.rating} ({A.dataPoints.toLocaleString()})</td><td className="tabular">{B.meta?.rating} ({B.dataPoints.toLocaleString()})</td></tr>
+              {ui.compareRows(A).map((row, i) => (
+                <tr key={row.label}><td className="subtle">{row.label}</td><td className="tabular">{row.value}</td><td className="tabular">{ui.compareRows(B)[i]?.value}</td></tr>
+              ))}
             </tbody>
           </table>
         </section>
@@ -157,7 +156,7 @@ export function Compare() {
                   const allB = new Set([...Object.values(readTagGroups(B, groups)).flat()]);
                   return (
                     <tr key={g}>
-                      <td className="pyramid-label" style={{ verticalAlign: "top" }}>{g === "middle" ? "Heart" : g}</td>
+                      <td className="pyramid-label" style={{ verticalAlign: "top" }}>{ui.groupLabels[g] ?? g}</td>
                       <td><span className="note-chips">{ga.map((n) => <span key={n} className={allB.has(n) ? "shared-note" : undefined}><NoteChip note={n} />{allB.has(n) && <span className="shared-mark" aria-label="shared">✓</span>}</span>)}</span></td>
                       <td><span className="note-chips">{gb.map((n) => <span key={n} className={all.has(n) ? "shared-note" : undefined}><NoteChip note={n} />{all.has(n) && <span className="shared-mark" aria-label="shared">✓</span>}</span>)}</span></td>
                     </tr>

@@ -122,7 +122,7 @@ export function Discover() {
                 <article key={p.key} className={`standout${viewing ? " viewing" : ""}`}>
                   <Swatch entry={e}>
                     <span className="owner">from {userName(p.them.userId)}</span>
-                    <div className="art"><BottleArt entry={e} fill={p.them.gives.item.fill} size={96} /></div>
+                    <div className="art"><BottleArt entry={e} fill={p.them.gives.item.fill} size={96} count={p.them.gives.item.size} /></div>
                   </Swatch>
                   <div className="standout-body">
                     <BrandLine entry={e} />

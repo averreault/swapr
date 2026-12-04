@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { words } from "@/lib/category";
 import { users } from "@/lib/engine";
+import { CategorySwitcher } from "./CategorySwitcher";
 import { useStore } from "@/lib/store";
 
 const LINKS = [
   { href: "/", label: "Discover" },
   { href: "/likes", label: "Likes" },
-  { href: "/collection", label: "My shelf" },
+  { href: "/collection", label: `My ${words.shelf}` },
   { href: "/compare", label: "Compare" },
   { href: "/trades", label: "Trades" },
 ];
@@ -26,7 +28,7 @@ export function Nav() {
   return (
     <>
     <header className="topbar">
-      <Link href="/" className="brand" aria-label="scent swapr, home"><span className="brand-scent">scent</span> swapr</Link>
+      <CategorySwitcher />
       <nav className="nav" aria-label="Main">
         {LINKS.map((l) => (
           <Link key={l.href} href={l.href} aria-current={path === l.href ? "page" : undefined}>

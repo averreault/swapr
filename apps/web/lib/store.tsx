@@ -11,7 +11,7 @@ import {
   type TradeProposal,
 } from "@qzips/core";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { itemToRow, rowToItem, type InventoryRow } from "./category";
+import { itemToRow, rowToItem, ui, type InventoryRow } from "./category";
 import { proposalFor, seedInventory, seedRows, setInventory } from "./engine";
 import { connect, type Backend, type StoredSwipe, type StoredTrade } from "./persistence";
 
@@ -85,7 +85,7 @@ function groupRows(rows: readonly InventoryRow[]) {
   return map;
 }
 
-const PREFS_KEY = "swapr:prefs";
+const PREFS_KEY = ui.id === "fragrance" ? "swapr:prefs" : `swapr:${ui.id}:prefs`;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [viewerId, setViewerIdRaw] = useState("1");
@@ -265,7 +265,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const meIsA = m.trade.partyA === viewerId;
       const theirItemId = meIsA ? m.trade.itemB : m.trade.itemA;
       const p = proposalFor(viewerId, myItemId, theirItemId, m.proposal.mode ?? "balanced");
-      if (!p) return "That bottle can't be traded for theirs (they may already own it)";
+      if (!p) return `That ${ui.plugin.viz.itemNoun} can't be traded for theirs (they may already own it)`;
       // Keep the trade's identity; store the proposal from the viewer's side as party A.
       const next: MatchRecord = {
         proposal: { ...p, likeKind: likeKindOf(m.proposal) } as LikedProposal,
@@ -320,8 +320,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async (input) => {
       if (!backend) throw new Error("Still loading, try again in a moment");
       const draft: OwnedItem = { id: "", ownerId: viewerId, ...input };
-      const { bottle_id: _ignored, ...row } = itemToRow(draft);
-      const saved = await backend.saveBottle(row);
+      // An empty id asks the backend for a new one.
+      const saved = await backend.saveBottle(itemToRow(draft));
       const item = rowToItem(saved);
       replaceInventory((inv) => {
         const next = new Map(inv);

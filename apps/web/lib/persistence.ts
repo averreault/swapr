@@ -7,9 +7,12 @@
  *   demo still remembers things across reloads. Nobody else sees it.
  *
  * The store only talks to the `Backend` interface, so it doesn't care which.
+ * Each category (fragrance, wine) saves separately: its own localStorage key,
+ * or its own Supabase tables (the API routes pick them from a request header).
  */
 import type { SwipeRecord, Trade, TradeProposal } from "@qzips/core";
-import type { InventoryRow } from "./category";
+import { rowIdOf, ui, withRowId, type InventoryRow } from "./category";
+import { CATEGORY_HEADER } from "./db-schema";
 
 export interface StoredSwipe extends SwipeRecord {
   /** Kept for "yes" swipes so pending likes can be shown after a reload. */
@@ -31,8 +34,8 @@ export interface SavedState {
 export interface Backend {
   kind: "supabase" | "browser";
   load(): Promise<SavedState>;
-  /** Insert or update a bottle. A row without bottle_id gets a new one. */
-  saveBottle(row: Omit<InventoryRow, "bottle_id"> & { bottle_id?: string }): Promise<InventoryRow>;
+  /** Insert or update an inventory row. A row with an empty id gets a new one. */
+  saveBottle(row: InventoryRow): Promise<InventoryRow>;
   deleteBottle(bottleId: string): Promise<void>;
   saveSwipe(s: StoredSwipe): Promise<void>;
   deleteSwipe(userId: string, proposalKey: string): Promise<void>;
@@ -45,7 +48,8 @@ export interface Backend {
 // Browser (localStorage)
 // ---------------------------------------------------------------------------
 
-const KEY = "swapr:v1";
+// Fragrance keeps the original key so existing demo data survives.
+const KEY = ui.id === "fragrance" ? "swapr:v1" : `swapr:${ui.id}:v1`;
 
 function readLocal(): SavedState {
   try {
@@ -79,16 +83,15 @@ export function browserBackend(seedRows: readonly InventoryRow[]): Backend {
       let saved!: InventoryRow;
       update((s) => {
         const inv = s.inventory ?? [...seedRows];
-        const id =
-          row.bottle_id ?? String(inv.reduce((m, r) => Math.max(m, Number(r.bottle_id) || 0), 0) + 1);
-        saved = { ...row, bottle_id: id };
-        const i = inv.findIndex((r) => r.bottle_id === id);
+        const id = rowIdOf(row) || String(inv.reduce((m, r) => Math.max(m, Number(rowIdOf(r)) || 0), 0) + 1);
+        saved = withRowId(row, id);
+        const i = inv.findIndex((r) => rowIdOf(r) === id);
         return { ...s, inventory: i >= 0 ? inv.map((r, j) => (j === i ? saved : r)) : [...inv, saved] };
       });
       return saved;
     },
     async deleteBottle(id) {
-      update((s) => ({ ...s, inventory: (s.inventory ?? [...seedRows]).filter((r) => r.bottle_id !== id) }));
+      update((s) => ({ ...s, inventory: (s.inventory ?? [...seedRows]).filter((r) => rowIdOf(r) !== id) }));
     },
     async saveSwipe(sw) {
       update((s) => ({
@@ -119,7 +122,7 @@ export function browserBackend(seedRows: readonly InventoryRow[]): Backend {
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
-    headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
+    headers: { "content-type": "application/json", [CATEGORY_HEADER]: ui.id, ...(init?.headers ?? {}) },
   });
   if (!res.ok) throw new Error(`${init?.method ?? "GET"} ${path} failed: ${res.status} ${await res.text()}`);
   return (await res.json()) as T;
@@ -156,7 +159,7 @@ function apiBackend(): Backend {
  */
 export async function connect(seedRows: readonly InventoryRow[]): Promise<{ backend: Backend; state: SavedState }> {
   try {
-    const res = await fetch("/api/state");
+    const res = await fetch("/api/state", { headers: { [CATEGORY_HEADER]: ui.id } });
     if (res.ok) {
       const body = (await res.json()) as { configured: boolean } & Partial<SavedState>;
       if (body.configured)

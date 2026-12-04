@@ -3,8 +3,8 @@
 import { type CatalogEntry, type DistributionFeature, type WeightedSetFeature } from "@qzips/core";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { axisExtras, labelFor, plugin, seasonExtras } from "@/lib/category";
-import { BrandLine, dominantAccords, entryMainSeasonDist, MainSeasonBadge, NotePyramid, RatingLine } from "./Facts";
+import { amountText, axisExtras, labelFor, plugin, wheel, wheelExtras, words } from "@/lib/category";
+import { BrandLine, CategoryFacts, dominantAccords, entryMainSeasonDist, MainSeasonBadge, NotePyramid, RatingLine } from "./Facts";
 import { ChartInfo } from "./TradeParts";
 import { availableFrom, bestProposalForTheirItem, discoverFor, profileOf, resolvedItemsOf, tasteSummary, userName, valuationOf } from "@/lib/engine";
 import { useStore } from "@/lib/store";
@@ -21,7 +21,7 @@ export function Collection() {
   const [openRec, setOpenRec] = useState<string | null>(null);
   const items = useMemo(() => resolvedItemsOf(viewerId), [viewerId, inventoryVersion]);
   const profile = useMemo(() => profileOf(viewerId), [viewerId, inventoryVersion]);
-  // "Round out your shelf" is the Balanced goal: keep fit, add diversity.
+  // "Round out your shelf / cellar" is the Balanced goal: keep fit, add diversity.
   // Ones you can actually get (someone has them up for trade) come first.
   const recs = useMemo(
     () =>
@@ -44,7 +44,7 @@ export function Collection() {
     <div className="stack">
       <section className="card">
         <div className="grid-3">
-          <div><div className="eyebrow">{userName(viewerId)}'s shelf</div><h1 className="tabular">{items.length} {plugin.viz.itemNounPlural}</h1></div>
+          <div><div className="eyebrow">{userName(viewerId)}'s {words.shelf}</div><h1 className="tabular">{items.length} {plugin.viz.itemNounPlural}</h1></div>
           <div><div className="eyebrow">Estimated value</div><h1 className="tabular">${Math.round(total.est)}</h1><div className="subtle tabular">${Math.round(total.lo)}–${Math.round(total.hi)}</div></div>
           <div><div className="eyebrow">Your style</div><h2 style={{ marginTop: 4 }}>{topAccords.map((t) => labelFor(radarSpec.key, t)).join(" · ")}</h2>
             <div className="subtle">Rarely: {missing.map((t) => labelFor(radarSpec.key, t)).join(", ")}{gaps.length ? ` · ${gaps.join(", ")}` : ""}</div></div>
@@ -55,19 +55,19 @@ export function Collection() {
 
       <div className="grid-2">
         <section className="card">
-          <div className="card-title"><h3>Where your shelf sits <ChartInfo k="map" /></h3><span className="subtle">Green: bottles that would round it out</span></div>
+          <div className="card-title"><h3>Where your {words.shelf} sits <ChartInfo k="map" /></h3><span className="subtle">Green: {plugin.viz.itemNounPlural} that would round it out</span></div>
           <ScentMap mine={items.map((r) => r.entry.id)} incoming={recs.map((r) => r.entry.id)} labelIds={recs.slice(0, 3).map((r) => r.entry.id)} />
         </section>
         <div className="stack">
           <section className="card">
-            <div className="card-title"><h3>Accord profile</h3></div>
+            <div className="card-title"><h3>{labelFor(radarSpec.key).replace(/s$/, "")} profile</h3></div>
             <AccordRadar
               {...axisExtras(radarSpec.key)}
               axes={radarSpec.vocabulary}
               labelFor={(a) => labelFor(radarSpec.key, a)}
               highlight={dominantAccords(accords)}
-              highlightLabel="Your dominant accords"
-              series={[{ id: "now", label: "Your shelf", color: "var(--mine)", values: accords, area: true }]}
+              highlightLabel={`Your dominant ${words.radar}`}
+              series={[{ id: "now", label: `Your ${words.shelf}`, color: "var(--mine)", values: accords, area: true }]}
             />
           </section>
         </div>
@@ -77,19 +77,19 @@ export function Collection() {
         <section className="card">
           <div className="card-title"><h3>{labelFor(wheelSpec.key)} coverage <ChartInfo k="seasons" /></h3></div>
           <div className="bottle-seasons">
-            <MainSeasonBadge dist={profile.distributions[wheelSpec.key] ?? {}} prefix="Your shelf leans" />
+            <MainSeasonBadge dist={profile.distributions[wheelSpec.key] ?? {}} prefix={wheel.shelfPrefix} />
             <SeasonWheel
               categories={wheelSpec.categories}
               labelFor={(c) => labelFor(wheelSpec.key, c)}
               fill={profile.distributions[wheelSpec.key] ?? {}}
-              fillLabel="Your shelf"
+              fillLabel={`Your ${words.shelf}`}
               gaps={(profile.gaps[wheelSpec.key] ?? []).map((g) => g.category)}
-              {...seasonExtras()}
+              {...wheelExtras()}
             />
           </div>
         </section>
         <section className="card">
-          <div className="card-title"><h3>To round out your shelf</h3><Link href="/compare" className="subtle">Compare →</Link></div>
+          <div className="card-title"><h3>To round out your {words.shelf}</h3><Link href="/compare" className="subtle">Compare →</Link></div>
           <div className="subtle" style={{ marginBottom: 8 }}>Tap a suggestion to see who has it up for trade.</div>
           <div className="rec-list">
             {recs.map(({ entry, scores }) => {
@@ -128,6 +128,7 @@ function RecOwners({ entry, owners, viewerId }: { entry: CatalogEntry; owners: R
         <BrandLine entry={entry} />
         <RatingLine entry={entry} />
       </div>
+      <CategoryFacts entry={entry} />
       <NotePyramid entry={entry} compact />
       <div><MainSeasonBadge dist={entryMainSeasonDist(entry)} /></div>
       {owners.length === 0 ? (
@@ -143,7 +144,7 @@ function RecOwners({ entry, owners, viewerId }: { entry: CatalogEntry; owners: R
                 <span style={{ minWidth: 0 }}>
                   <b>{userName(userId)}</b>
                   <div className="subtle">{tasteSummary(userId)}</div>
-                  <div className="subtle tabular">{Math.round(item.fill * 100)}% of {item.size} {plugin.valuation.unit} · ≈ ${Math.round(v.estimate)}{p ? ` · for your ${p.me.gives.entry.name}` : ""}</div>
+                  <div className="subtle tabular">{amountText(item)} · ≈ ${Math.round(v.estimate)}{p ? ` · for your ${p.me.gives.entry.name}` : ""}</div>
                 </span>
                 {p ? (
                   <button

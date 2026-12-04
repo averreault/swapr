@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@qzips/category-fragrance": "*",
+    "@qzips/category-wine": "*",
     "@qzips/core": "*",
     "@supabase/supabase-js": "2.120.0",
     "next": "15.5.29",

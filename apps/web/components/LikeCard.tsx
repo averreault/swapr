@@ -2,10 +2,10 @@
 
 import type { TradeProposal } from "@qzips/core";
 import { useState, type MouseEvent, type ReactNode } from "react";
-import { CategoryChip, itemSubtitle, plugin } from "@/lib/category";
+import { amountText, CategoryChip, itemSubtitle, plugin } from "@/lib/category";
 import { userName } from "@/lib/engine";
 import { BottleArt } from "./BottleArt";
-import { BrandLine, Description, entryMainSeasonDist, FitRadar, MainSeasonBadge, NotePyramid, RatingLine } from "./Facts";
+import { BrandLine, CategoryFacts, Description, entryMainSeasonDist, FitRadar, MainSeasonBadge, NotePyramid, RatingLine } from "./Facts";
 import { useFlipHeight } from "./useFlipHeight";
 import { Swatch, topTags } from "./TradeParts";
 
@@ -54,12 +54,12 @@ export function LikeCard({ proposal: p, viewerId, direction, actions }: Props) {
             <span className="owner">
               {direction === "incoming" ? `♥ ${who} liked you` : `You liked · ${who}`}
             </span>
-            <div className="art"><BottleArt entry={entry} fill={incoming.item.fill} size={190} /></div>
+            <div className="art"><BottleArt entry={entry} fill={incoming.item.fill} size={190} count={incoming.item.size} /></div>
           </Swatch>
           <div className="front-body">
             <BrandLine entry={entry} info={false} />
             <h2>{entry.name}</h2>
-            <div className="subtle">{itemSubtitle(entry.meta)} · {Math.round(incoming.item.fill * 100)}% of {incoming.item.size} {plugin.valuation.unit}</div>
+            <div className="subtle">{itemSubtitle(entry.meta)} · {amountText(incoming.item)}</div>
             <RatingLine entry={entry} />
             <div className="row" style={{ marginTop: 10, justifyContent: "space-between" }}>
               <span className="muted" style={{ fontSize: 13 }}>
@@ -88,6 +88,7 @@ export function LikeCard({ proposal: p, viewerId, direction, actions }: Props) {
           </div>
 
           <Description entry={entry} clamp={3} />
+          <CategoryFacts entry={entry} />
           {flipped && <FitRadar entry={entry} viewerId={viewerId} excludeItemId={p.me.gives.item.id} />}
           {flipped && <NotePyramid entry={entry} compact />}
 

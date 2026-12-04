@@ -4,6 +4,7 @@
  * of their main accord. The note's name is always shown; color only helps.
  */
 import { NOTE_ACCORDS } from "@qzips/category-fragrance";
+import { ACCORD_TINT } from "./tints";
 
 const NOTE_COLOR: Record<string, string> = {
   // citrus
@@ -57,11 +58,7 @@ const NOTE_COLOR: Record<string, string> = {
 };
 
 /** Accord fallbacks (same hues as the card tints). */
-const ACCORD_COLOR: Record<string, string> = {
-  citrus: "#f2c94c", aquatic: "#56b4d3", green: "#7fb069", aromatic: "#8e9bd8",
-  woody: "#9a7356", smoky: "#5f5656", amber: "#d08a2e", spicy: "#c45a33",
-  gourmand: "#a8714a", fruity: "#e46a8a", floral: "#eaa6c4", musky: "#c7b9da",
-};
+const ACCORD_COLOR = ACCORD_TINT;
 
 export function noteColor(note: string): string {
   const n = note.toLowerCase();
