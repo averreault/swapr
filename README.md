@@ -73,15 +73,26 @@ routes in `apps/web/app/api/*`, which use the service key on the server.
 There is no login yet. Anyone who can open the app can act as any user,
 so don't deploy it publicly with real data.
 
+## Photo checks (Claude vision)
+
+Scanning a bottle, the seller's pre-check and the hub's photo check call
+`apps/web/app/api/vision`, which sends the photos (scaled down to 1568 px) to
+Claude and gets back structured findings: what the label reads, the batch
+code, signs of a fake, how full it looks, and what the photos didn't show.
+It's advice only. The seller confirms what it found, and at the hub a person
+makes the pass / fail call. To turn it on, set `ANTHROPIC_API_KEY` in
+`apps/web/.env.local` and restart. Without it, those screens fall back to
+entering things by hand.
+
 ## What's in the demo
 
 | Screen | What it shows |
 |---|---|
 | **Discover** | Suggested trades as two equal-size cards: **your bottle** (left, static) and **theirs** (right). Each front shows the brand, the rating and number of ratings, fill and value, and the bottle's best season (icon badge). Tap theirs to flip it to its **scorecard**: description, color-coded Top / Heart / Base notes, retail price and price per fl oz, **Buy new** (verified Jomashop / FragranceNet / brand-store links, greyed out when none was found), and **how it fits your collection** (your shelf in blue, what it adds in green, its dominant accords highlighted in yellow). **Pass** or **Like bottle**; a like goes to that collector's Likes inbox; only if they accept does the negotiation open in Trades. Filter by **Any** bottle or **Select** specific bottles from your whole shelf. Up top: **We think you might love**, Hinge-style picks for bottles at least 80% similar to your taste (See it / Like bottle). Below: **Why this trade**, the bottle's pros, each with a ➕. |
 | **Likes** | Your **inbox**, Hinge-style. **Liked you**: real likes other collectors sent for your bottles (nobody starts with any). Accept opens the negotiation in Trades for both of you; Pass declines. **You liked**: likes you sent that are waiting for an answer. Every demo account lives in this browser, so use **View as …** (or the Viewing as picker) to answer a like as the other collector. Cards flip to a scorecard (description, how it fits your collection, color-coded notes, what you give and get). |
-| **My shelf** | Your bottles first (rate 1–5, set trade status, edit size, fill and price, add or remove). Then the scent map, accord profile and season coverage. **To round out your shelf**: tap a suggestion to see its notes and the collectors who have it up for trade, and like their bottle from there. Each suggestion also has **Buy new**. |
+| **My shelf** | **📷 Scan a bottle**: take a few photos and Claude's vision works out which one it is and how much is left; you confirm "Is this your bottle?" and "Is this how much is left?" (or fix either), then add it. The same scan is the bottle's photo pre-check (a ✓ / ! pill on the row); **Photo check** reruns it on bottles already listed. **+ Add by hand** skips the photos. Your bottles first (rate 1–5, set trade status, edit size, fill and price, add or remove). Then the scent map, accord profile and season coverage. **To round out your shelf**: tap a suggestion to see its notes and the collectors who have it up for trade, and like their bottle from there. Each suggestion also has **Buy new**. |
 | **Compare** | Any two products head to head: map, accords, seasons, similarity by feature, retail and per fl oz, nearest neighbors, and color-coded note pyramids with shared notes marked. |
-| **Trades** | **Pending trades** (anything in progress) and **Closed trades** (completed, rejected or cancelled, each with a status pill). Negotiations use the same cards and scorecard. Before the first offer, choose which of your bottles to offer. Then offer / counter / accept with cash (clearing the amount keeps the field open until you type one), ship to the hub, verify, settle. Team-only success metrics are folded into a collapsed internal section. |
+| **Trades** | **Pending trades** (anything in progress) and **Closed trades** (completed, rejected or cancelled, each with a status pill). Negotiations use the same cards and scorecard. Before the first offer, choose which of your bottles to offer. Then offer / counter / accept with cash (clearing the amount keeps the field open until you type one), ship to the hub, verify, settle. At **Verify** you play the hub inspector for each bottle: the seller's pre-check, a fresh photo check, and (fragrance) a scale (weight now and an empty reference bottle give ml left). The app recommends pass, fail or look closer; **you** press Pass or Fail. Team-only success metrics are folded into a collapsed internal section. |
 
 ## Wine swapr
 

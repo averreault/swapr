@@ -60,7 +60,8 @@ interface Store {
 
   /** Bumps whenever the inventory changes; add it to useMemo deps that read the engine. */
   inventoryVersion: number;
-  addBottle(input: BottleInput): Promise<void>;
+  /** Saves a new bottle and returns it (with its new id). */
+  addBottle(input: BottleInput): Promise<OwnedItem>;
   updateBottle(id: string, patch: Partial<BottleInput>): void;
   removeBottle(id: string): void;
 
@@ -328,6 +329,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         next.set(item.ownerId, [...(inv.get(item.ownerId) ?? []), item]);
         return next;
       });
+      return item;
     },
     [backend, viewerId, replaceInventory],
   );

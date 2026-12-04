@@ -4,9 +4,11 @@ import { RECOMMENDATION_MODES, type SuccessFunnel, type TradeEvent, type TradePr
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { amountText, MODE_COPY, plugin, words } from "@/lib/category";
+import { amountText, MODE_COPY, plugin, ui, words } from "@/lib/category";
 import { resolvedItemsOf, userName } from "@/lib/engine";
 import { useStore, type MatchRecord } from "@/lib/store";
+import { VERIFY_CONFIG } from "@/lib/verify-config";
+import { HubInspection } from "./HubInspection";
 import { TradePair } from "./TradePair";
 
 const HAPPY_PATH: TradeState[] = ["matched", "negotiating", "agreed", "awaiting-inbound", "inspecting", "settling", "completed"];
@@ -249,11 +251,6 @@ function TradeRow({ m }: { m: MatchRecord }) {
         return [{ label: "Create shipping labels", event: { type: "LABELS_CREATED" }, primary: true }];
       case "awaiting-inbound":
         return [trade.partyA, trade.partyB].filter((u) => !trade.received[u]).map((u) => ({ label: `Hub receives ${userName(u)}'s ${plugin.viz.itemNoun}`, event: { type: "RECEIVED", userId: u } as TradeEvent, primary: true }));
-      case "inspecting":
-        return [trade.partyA, trade.partyB].filter((u) => trade.inspection[u] === undefined).flatMap((u) => [
-          { label: `${userName(u)}'s passes`, event: { type: "INSPECTED", userId: u, passed: true } as TradeEvent, primary: true },
-          { label: `${userName(u)}'s fails`, event: { type: "INSPECTED", userId: u, passed: false } as TradeEvent },
-        ]);
       case "settling":
         return [{ label: "Ship to new owners & release funds", event: { type: "DELIVERED" }, primary: true }];
       case "disputed":
@@ -337,6 +334,21 @@ function TradeRow({ m }: { m: MatchRecord }) {
         </div>
       )}
       {trade.state === "disputed" && <p className="muted">A bottle didn't match its listing ({words.condition} or authenticity). Nothing ships until this is resolved.</p>}
+
+      {trade.state === "inspecting" && (
+        <div className="stack" style={{ gap: 12, marginTop: 12 }}>
+          <div className="subtle">At the hub: an inspector checks each {plugin.viz.itemNoun} against its listing, with an AI photo check and {VERIFY_CONFIG[ui.id].scale ? "a scale" : "a close look"} to help. (Demo: you play the inspector.)</div>
+          {[trade.partyA, trade.partyB].map((u) => {
+            const side = u === trade.partyA ? p.me : p.them;
+            const decided = trade.inspection[u];
+            return decided === undefined ? (
+              <HubInspection key={u} ownerId={u} item={side.gives.item} entry={side.gives.entry} onDecide={(passed) => fire({ type: "INSPECTED", userId: u, passed })} />
+            ) : (
+              <div key={u} className="subtle">✓ {userName(u)}'s {side.gives.entry.name}: {decided ? "passed" : "failed"} inspection</div>
+            );
+          })}
+        </div>
+      )}
 
       {simActions.length > 0 && (
         <div style={{ marginTop: 12 }}>
