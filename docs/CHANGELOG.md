@@ -21,6 +21,7 @@ aimed to fix. Commit hashes are on `main`.
 | 14 | `ad0fa9c` | Fit graph above the notes; colored dominant-accord labels | Put the most useful chart first and replaced the yellow highlight with colored text. |
 | 15 | `70b8bfd` | Likes as a real inbox; small visual fixes | Made a like reach the other person to accept or pass, instead of a fake inbox that every user started with. |
 | 16 | `2152d07` | Pending / Closed trades, cash input fix, "We think you might love" | Separated finished trades from active ones, stopped the cash field resetting to "Even swap", and added Hinge-style top picks. |
+| 17 | `3298e25` | Wine swapr: a second market behind a logo switcher *(separate session)* | Proved the platform works beyond fragrance by adding wine as a second category. |
 
 Data updates from the team (not app changes): `319f547` data, `eea06b4`
 catalog init, `8eb5ab0` trust scores, `ae4cfb3` full data, `5e6bd29` push
