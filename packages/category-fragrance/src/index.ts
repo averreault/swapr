@@ -16,7 +16,9 @@ export function loadSeed() {
   for (const l of seed.buyLinks) {
     buyBy.set(l.fragrance_id, [...(buyBy.get(l.fragrance_id) ?? []), { retailer: l.retailer, kind: l.kind, url: l.url }]);
   }
-  for (const links of buyBy.values()) links.sort((a, b) => Number(a.kind === "brand") - Number(b.kind === "brand"));
+  // Jomashop, then FragranceNet, then any other discounter, then the brand.
+  const rank = (l: PurchaseLink) => (l.kind === "brand" ? 3 : l.retailer === "Jomashop" ? 0 : l.retailer === "FragranceNet" ? 1 : 2);
+  for (const links of buyBy.values()) links.sort((a, b) => rank(a) - rank(b));
   const entries: CatalogEntry[] = seed.fragrances.map((f) => ({
     ...toCatalogEntry(f, brandById.get(f.brand_id), warnings),
     buyNew: buyBy.get(f.fragrance_id) ?? [],

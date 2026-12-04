@@ -1,0 +1,124 @@
+fragrance_id,retailer,kind,url,matched_title,found_on
+1,FragranceNet,discounter,https://www.fragrancenet.com/cologne/christian-dior/dior-sauvage/edt,Dior Sauvage Eau de Toilette for Men,2026-12-04
+1,Jomashop,discounter,https://www.jomashop.com/christian-dior-perfume-svgmts34.html,Dior Men's Sauvage EDT Spray 3.4 oz Fragrances 3348901250146,2026-12-04
+2,FragranceNet,discounter,https://www.fragrancenet.com/cologne/christian-dior/dior-sauvage-elixir/parfum,Dior Sauvage Elixir Parfum for Men - Spiced Lavender and Licorice,2026-12-04
+2,Jomashop,discounter,https://www.jomashop.com/christian-dior-mens-sauvage-elixir-spray-3-4-oz-fragrances-3348901640916.html,"Dior Men's Sauvage Elixir Extrait de Parfum Spray 3.4 oz Fragrances 3348901640916 - Fragrances, Sauvage Elixir - Jomashop",2026-12-04
+3,FragranceNet,discounter,https://www.fragrancenet.com/cologne/christian-dior/dior-homme-intense/eau-de-parfum,Dior Homme Intense Eau de Parfum for Men,2026-12-04
+3,Jomashop,discounter,https://www.jomashop.com/chdior-diimes34-a.html,Dior Men's Dior Homme Intense EDP Spray 3.4 oz Fragrances 3348900838185,2026-12-04
+4,FragranceNet,discounter,https://www.fragrancenet.com/perfume/christian-dior/jadore/eau-de-parfum,J'adore Dior Perfume for Women Eau de Parfum,2026-12-04
+4,Jomashop,discounter,https://www.jomashop.com/dior-ladies-jadore-edp-spray-3-4-oz-fragrances-3348900417873.html,"Dior Ladies J'adore EDP Spray 3.4 oz Fragrances 3348900417873 - Fragrances, J'Adore - Jomashop",2026-12-04
+5,FragranceNet,discounter,https://www.fragrancenet.com/cologne/issey-miyake/leau-dissey/edt,Issey Miyake L'Eau d'Issey Pour Homme EDT - Yuzu and Vetiver,2026-12-04
+5,Jomashop,discounter,https://www.jomashop.com/issey-miyake-issmts25.html,"Issey Miyake Men's L'eau D'issey Pour Homme EDT 2.5 oz (75 ml) Fragrances 3423470311358 - Fragrances, L'Eau D'Issey Pour Homme - Jomashop",2026-12-04
+6,FragranceNet,discounter,https://www.fragrancenet.com/perfume/issey-miyake/leau-dissey/edt,L'Eau d'Issey Eau de Toilette for Women,2026-12-04
+6,Jomashop,discounter,https://www.jomashop.com/issey-miyake-issts17.html,Issey Miyake Ladies L'Eau d'Issey EDT Spray 1.7 OZ Fragrances 3423470300154,2026-12-04
+7,FragranceNet,discounter,https://www.fragrancenet.com/cologne/issey-miyake/leau-majeure-dissey/edt,L'Eau Majeure d'Issey Cologne,2026-12-04
+7,Jomashop,discounter,https://www.jomashop.com/issey-miyake-perfume-lmdmts33.html,Leau Majeure Dissey / Issey Miyake EDT Spray 3.3 oz (100 ml) (m),2026-12-04
+8,FragranceNet,discounter,https://www.fragrancenet.com/cologne/gianni-versace/versace-eros/edt,Versace Eros Eau de Toilette for Men,2026-12-04
+8,Jomashop,discounter,https://www.jomashop.com/versace-eros-versace-edt-spray-6-7-oz-200-ml-m-vremts67.html,"Versace Eros / Versace EDT Spray 6.7 oz (200 ml) (m) 8011003813858 - Fragrances, Eros - Jomashop",2026-12-04
+9,FragranceNet,discounter,https://www.fragrancenet.com/cologne/gianni-versace/versace-dylan-blue/edt,Versace Dylan Blue Eau de Toilette for Men,2026-12-04
+9,Jomashop,discounter,https://www.jomashop.com/versace-perfume-vdbmts34.html,"Versace Men's Dylan Blue EDT Spray 3.4 oz Fragrances 8011003825745 - Fragrances, Dylan Blue - Jomashop",2026-12-04
+10,FragranceNet,discounter,https://www.fragrancenet.com/perfume/gianni-versace/versace-bright-crystal/edt,Versace Bright Crystal Eau de Toilette,2026-12-04
+10,Jomashop,discounter,https://www.jomashop.com/versace-bright-crystal-3-0-oz-edt-spray.html,"Versace Bright Crystal 3.0 Oz. Eau De Toilette Spray BRCTS33A - Fragrances, Bright Crystal - Jomashop",2026-12-04
+11,FragranceNet,discounter,https://www.fragrancenet.com/cologne/gianni-versace/versace-eros-flame/eau-de-parfum,Versace Eros Flame Eau de Parfum for Men,2026-12-04
+11,Jomashop,discounter,https://www.jomashop.com/versace-fragrances-vrfmes34-3-4oz.html,"Versace Eros Flame / Versace EDP Spray 3.4 oz (100 ml) (m) 8011003845354 - Fragrances, Eros Flame - Jomashop",2026-12-04
+12,FragranceNet,discounter,https://www.fragrancenet.com/cologne/yves-saint-laurent/y/eau-de-parfum,Yves Saint Laurent Y Eau de Parfum,2026-12-04
+12,Jomashop,discounter,https://www.jomashop.com/ysl-fragrances-yysmes33-a-3-3oz.html,"Yves Saint Laurent Men's Y EDP Spray 3.3 oz Fragrances 3614272050358 - Fragrances, Y - Jomashop",2026-12-04
+13,FragranceNet,discounter,https://www.fragrancenet.com/fragrances/yves-saint-laurent/la-nuit-de-lhomme-yves-saint-laurent,La Nuit de L'Homme Fragrances,2026-12-04
+13,Jomashop,discounter,https://www.jomashop.com/ysl-latmts33-a.html,"Yves Saint Laurent Men's La Nuit De L'homme EDT 3.3 oz (100 ml) Fragrances 3365440375079 - Fragrances, La Nuit De L'Homme - Jomashop",2026-12-04
+14,FragranceNet,discounter,https://www.fragrancenet.com/perfume/yves-saint-laurent/libre-yves-saint-laurent/eau-de-parfum,YSL Libre Eau de Parfum for Women,2026-12-04
+14,Jomashop,discounter,https://www.jomashop.com/libre-ysl-edp-spray-3-0-oz-90-ml-w-3614272648425.html,"Yves Saint Laurent Ladies Libre EDP Spray 3.0 oz Fragrances 3614272648425 - Fragrances, Libre - Jomashop",2026-12-04
+15,FragranceNet,discounter,https://www.fragrancenet.com/perfume/yves-saint-laurent/black-opium/eau-de-parfum,YSL Black Opium Eau de Parfum for Women,2026-12-04
+15,Jomashop,discounter,https://www.jomashop.com/black-opium-ysl-edp-spray-3-0-oz-90-ml-w-3365440787971.html,"Yves Saint Laurent Black Opium / Ysl EDP Spray 3.0 oz (90 ml) (w) 3365440787971 - Fragrances, Black Opium - Jomashop",2026-12-04
+16,FragranceNet,discounter,https://www.fragrancenet.com/perfume/le-labo/le-labo-santal-33/eau-de-parfum,Le Labo Santal 33 Perfume,2026-12-04
+16,Jomashop,discounter,https://www.jomashop.com/le-labo-unisex-santal-33-edp-spray-3-4-oz-fragrances-842185115861.html,Le Labo Unisex Santal 33 EDP Spray 3.4 oz Fragrances 842185115861,2026-12-04
+17,FragranceNet,discounter,https://www.fragrancenet.com/perfume/le-labo/le-labo-another-13/eau-de-parfum,Le Labo Another 13 Perfume,2026-12-04
+17,Jomashop,discounter,https://www.jomashop.com/le-labo-unisex-another-13-edp-spray-3-4-oz-fragrances-842185115205.html,Le Labo Unisex Another 13 EDP Spray 3.4 oz Fragrances 842185115205,2026-12-04
+18,FragranceNet,discounter,https://www.fragrancenet.com/perfume/le-labo/le-labo-rose-31/eau-de-parfum,Le Labo Rose 31 Perfume,2026-12-04
+18,Jomashop,discounter,https://www.jomashop.com/le-labo-unisex-rose-31-edp-spray-3-4-oz-fragrances-842185115809.html,Le Labo Unisex Rose 31 EDP Spray 3.4 oz Fragrances 842185115809,2026-12-04
+19,FragranceNet,discounter,https://www.fragrancenet.com/perfume/le-labo/le-labo-bergamote-22/eau-de-parfum,Le Labo Bergamote 22 Perfume,2026-12-04
+19,Jomashop,discounter,https://www.jomashop.com/le-labo-unisex-bergamote-22-edp-3-4-oz-fragrances-811901022912.html,Le Labo Unisex Bergamote 22 EDP 3.4 oz Fragrances 811901022912,2026-12-04
+20,FragranceNet,discounter,https://www.fragrancenet.com/cologne/creed/creed-aventus/eau-de-parfum,Creed Aventus Eau de Parfum for Men,2026-12-04
+20,Jomashop,discounter,https://www.jomashop.com/creed-fragrances-cavmes33b-3-3oz.html,"Creed Aventus / Creed EDP Spray 3.3 oz (100 ml) (m) 3508441001114 - Creed Fragrances, Aventus - Jomashop",2026-12-04
+21,FragranceNet,discounter,https://www.fragrancenet.com/cologne/creed/creed-green-irish-tweed/eau-de-parfum,Creed Green Irish Tweed Eau de Parfum for Men,2026-12-04
+21,Jomashop,discounter,https://www.jomashop.com/creed-perfume-cgimes33.html,"Creed Green Irish Tweed / Creed EDP Spray 3.3 oz (100 ml) (m) CGIMES33 3508441001022 - Creed Fragrances, Creed Green Irish Tweed - Jomashop",2026-12-04
+22,FragranceNet,discounter,https://www.fragrancenet.com/cologne/creed/creed-silver-mountain-water/eau-de-parfum,Creed Silver Mountain Water Eau de Parfum for Men and Women,2026-12-04
+22,Jomashop,discounter,https://www.jomashop.com/creed-perfume-csmes33.html,Creed Unisex Creed Silver Mountain Water EDP Spray 3.3 oz Fragrances 3508441001053,2026-12-04
+23,FragranceNet,discounter,https://www.fragrancenet.com/fragrances/creed/creed-millesime-imperial/eau-de-parfum,Creed Millesime Imperial Eau de Parfum,2026-12-04
+23,Jomashop,discounter,https://www.jomashop.com/creed-perfume-cmies33.html,Creed Millesime Imperial / Creed EDP Spray 3.3 oz (100 ml) (u),2026-12-04
+24,FragranceNet,discounter,https://www.fragrancenet.com/fragrances/lattafa/lattafa-khamrah/eau-de-parfum,Lattafa Khamrah Eau de Parfum Unisex,2026-12-04
+24,Jomashop,discounter,https://www.jomashop.com/lattafa-unisex-khamrah-edp-spray-3-4-oz-fragrances-6291108737194.html,"Lattafa Unisex Khamrah EDP Spray 3.4 oz Fragrances 6291108737194 - Fragrances, Khamrah - Jomashop",2026-12-04
+25,FragranceNet,discounter,https://www.fragrancenet.com/cologne/lattafa/lattafa-asad/eau-de-parfum,Lattafa Asad Eau de Parfum for Men,2026-12-04
+25,Jomashop,discounter,https://www.jomashop.com/lattafa-mens-asad-edp-spray-3-4-oz-fragrances-6291108735411.html,Lattafa Men's Asad EDP Spray 3.4 oz Fragrances 6291108735411,2026-12-04
+26,FragranceNet,discounter,https://www.fragrancenet.com/perfume/lattafa/lattafa-yara/eau-de-parfum,"Lattafa Yara Perfume for Women, Eau de Parfum",2026-12-04
+26,Jomashop,discounter,https://www.jomashop.com/lattafa-ladies-yara-edp-spray-3-38-oz-fragrances-6291108730515.html,"Lattafa Ladies Yara EDP Spray 3.38 oz Fragrances 6291108730515 - Fragrances, Yara - Jomashop",2026-12-04
+27,FragranceNet,discounter,https://www.fragrancenet.com/fragrances/maison-francis/maison-francis-kurkdjian-baccarat-rouge-540/eau-de-parfum,Baccarat Rouge 540 Eau de Parfum for Women & Men,2026-12-04
+27,Jomashop,discounter,https://www.jomashop.com/maison-francis-kurkdjian-unisex-baccarat-rouge-540-white-edp-spray-2-4-oz-fragrances-3700559603116.html,"Maison Francis Kurkdjian Unisex Baccarat Rouge 540 EDP Spray 2.4 oz (70 ml) 3700559603116 - Fragrances, Baccarat Rouge 540 - Jomashop",2026-12-04
+28,FragranceNet,discounter,https://www.fragrancenet.com/fragrances/maison-francis/maison-francis-kurkdjian-grand-soir/eau-de-parfum,Maison Francis Kurkdjian Grand Soir,2026-12-04
+28,Jomashop,discounter,https://www.jomashop.com/maison-francis-kurkdjian-unisex-grand-soir-edp-2-4-oz-fragrances-3700559604212.html,"Maison Francis Kurkdjian Unisex Grand Soir EDP 2.4 oz Fragrances 3700559604212 - Fragrances, Grand Soir - Jomashop",2026-12-04
+29,Jomashop,discounter,https://www.jomashop.com/maison-francis-kurkdjian-unisex-oud-satin-mood-edp-spray-2-4-oz-fragrances-3700559602614.html,Maison Francis Kurkdjian Unisex Oud Satin Mood EDP Spray 2.4 oz Fragrances 3700559602614,2026-12-04
+30,FragranceNet,discounter,https://www.fragrancenet.com/fragrances/maison-francis/maison-francis-kurkdjian-aqua-universalis/edt,Maison Francis Kurkdjian Aqua Universalis,2026-12-04
+30,Jomashop,discounter,https://www.jomashop.com/maison-francis-kurkdjian-aqua-universalis-edt-spray-2-4oz-3700559612187.html,Maison Francis Kurkdjian Aqua Universalis EDT Spray 2.4oz,2026-12-04
+31,FragranceNet,discounter,https://www.fragrancenet.com/cologne/valentino/valentino-uomo-born-in-roma/edt,Valentino Born in Roma Uomo EDT for Men,2026-12-04
+31,Jomashop,discounter,https://www.jomashop.com/uomo-born-in-roma-valentino-edt-spray-3-4-oz-100-ml-m-vbrmts34-3614272761469.html,Uomo Born In Roma / Valentino EDT Spray 3.4 oz (100 ml) (m),2026-12-04
+32,FragranceNet,discounter,https://www.fragrancenet.com/cologne/valentino/valentino-uomo-born-in-roma-intense/eau-de-parfum-intense,Valentino Born in Roma Intense Eau de Parfum for Men,2026-12-04
+32,Jomashop,discounter,https://www.jomashop.com/valentino-mens-uomo-born-in-roma-intense-edp-spray-3-4-oz-fragrances-3614273790826.html,"Valentino Garavani Men's Uomo Born In Roma Intense EDP Spray 3.4 oz Fragrances 3614273790826 - Fragrances, Uomo Born In Roma Intense - Jomashop",2026-12-04
+33,FragranceNet,discounter,https://www.fragrancenet.com/perfume/valentino/valentino-donna-born-in-roma/eau-de-parfum,Valentino Born In Roma EDP for Women,2026-12-04
+33,Jomashop,discounter,https://www.jomashop.com/valentino-ladies-donna-born-in-roma-edp-spray-3-4-oz-fragrances-3614272761445.html,"Valentino Garavani Ladies Donna Born In Roma EDP Spray 3.4 oz Fragrances 3614272761445 - Fragrances, Donna Born In Roma - Jomashop",2026-12-04
+34,FragranceNet,discounter,https://www.fragrancenet.com/cologne/chanel/bleu-de-chanel/eau-de-parfum-spray-refillable-0.7-oz-x-3,Bleu de Chanel Cologne Refillable Set - 3pc,2026-12-04
+35,CHANEL,brand,https://www.chanel.com/us/fragrance/p/116520/coco-mademoiselle-eau-de-parfum-spray/,COCO MADEMOISELLE Eau de Parfum Spray - 3.4 fl. oz.,2026-12-04
+36,FragranceNet,discounter,https://www.fragrancenet.com/perfume/chanel/chanel-5/eau-de-parfum,Chanel No 5 Perfume,2026-12-04
+37,FragranceNet,discounter,https://www.fragrancenet.com/cologne/chanel/allure-sport/3-x-edt-spray-refill-0.7-oz,Allure Sport Cologne Refill Set - Chanel,2026-12-04
+38,FragranceNet,discounter,https://www.fragrancenet.com/cologne/burberry/burberry-hero/edt,Burberry Hero Cologne,2026-12-04
+38,Jomashop,discounter,https://www.jomashop.com/burberry-mens-hero-edt-spray-3-3-oz-fragrances-3614229820799.html,"Burberry Men's Hero EDT Spray 3.3 oz Fragrances 3614229820799 - Burberry Fragrances, Hero - Jomashop",2026-12-04
+39,FragranceNet,discounter,https://www.fragrancenet.com/perfume/burberry/burberry-her/eau-de-parfum,Burberry Her Perfume - Eau de Parfum for Women,2026-12-04
+39,Jomashop,discounter,https://www.jomashop.com/burberry-her-eau-de-parfum-spray-3614227693876.html,"Burberry Her / Burberry EDP Spray 3.3 oz (100 ml) (w) 3614227693876 - Burberry Fragrances, Her - Jomashop",2026-12-04
+40,FragranceNet,discounter,https://www.fragrancenet.com/perfume/burberry/burberry-goddess/eau-de-parfum,Burberry Goddess Eau de Parfum for Women,2026-12-04
+40,Jomashop,discounter,https://www.jomashop.com/burberry-ladies-goddess-edp-3-4-oz-fragrances-3616302020652.html,"Burberry Ladies Goddess EDP 3.4 oz Fragrances 3616302020652 - Burberry Fragrances, Goddess - Jomashop",2026-12-04
+41,FragranceNet,discounter,https://www.fragrancenet.com/cologne/viktor-and-rolf/spicebomb/edt,Spicebomb Eau de Toilette by Viktor & Rolf for Men,2026-12-04
+41,Jomashop,discounter,https://www.jomashop.com/viktor-rolf-mens-spicebomb-edt-spray-3-0-oz-fragrances-3605529515346.html,Viktor & Rolf Men's Spicebomb EDT Spray 3.0 oz Fragrances 3605529515346 Viktor & Rolf Fragrances,2026-12-04
+42,FragranceNet,discounter,https://www.fragrancenet.com/cologne/viktor-and-rolf/spicebomb-extreme/eau-de-parfum,Spicebomb Extreme by Viktor & Rolf - Eau de Parfum for Men,2026-12-04
+42,Jomashop,discounter,https://www.jomashop.com/spicebomb-extreme-viktor-rolf-edp-spray-3-04-90-ml-m-3614270659706.html,"Viktor & Rolf Men's Spicebomb Extreme EDP Spray 3.0 oz Fragrances 3614270659706 - Fragrances, Spicebomb Extreme - Jomashop",2026-12-04
+43,FragranceNet,discounter,https://www.fragrancenet.com/perfume/viktor-and-rolf/flowerbomb/eau-de-parfum,Flowerbomb Eau de Parfum,2026-12-04
+43,Jomashop,discounter,https://www.jomashop.com/viktor-rolf-perfume-flbes34-a.html,"Viktor & Rolf Flowerbomb / Viktor & Rolf EDP Spray 3.4 oz (w) (100 ml) 3360374000059 - Fragrances, Flowerbomb - Jomashop",2026-12-04
+44,FragranceNet,discounter,https://www.fragrancenet.com/perfume/carolina-herrera/ch-good-girl/eau-de-parfum,"Carolina Herrera Good Girl Perfume, EDP for Women",2026-12-04
+44,Jomashop,discounter,https://www.jomashop.com/carolina-herrera-perfume-gooes27-a.html,"Carolina Herrera Good Girl / Carolina Herrera EDP Spray 2.7 oz (80 ml) (w) 8411061818961 - Fragrances, Good Girl - Jomashop",2026-12-04
+45,FragranceNet,discounter,https://www.fragrancenet.com/cologne/carolina-herrera/ch-bad-boy/edt,Carolina Herrera Bad Boy Cologne - Eau de Toilette for Men,2026-12-04
+45,Jomashop,discounter,https://www.jomashop.com/carolina-herrera-mens-bad-boy-edt-3-4-oz-fragrances-8411061099728.html,Carolina Herrera Men's Bad Boy EDT 3.4 oz Fragrances 8411061099728 Carolina Herrera Fragrances,2026-12-04
+46,FragranceNet,discounter,https://www.fragrancenet.com/cologne/carolina-herrera/212-vip/edt,212 VIP Men Cologne - by Carolina Herrera,2026-12-04
+46,Jomashop,discounter,https://www.jomashop.com/carolina-herrera-mens-212-vip-edt-3-4-oz-fragrances-8411061088166.html,Carolina Herrera Men's 212 Vip EDT 3.4 oz Fragrances 8411061088166,2026-12-04
+47,Zara,brand,https://www.zara.com/us/en/red-zara-temptation-edp-80ml--2-71-fl--oz---p20110972.html,RED ZARA TEMPTATION EDP 80ML (2.71 FL. OZ.),2026-12-04
+48,Zara,brand,https://www.zara.com/us/en/vibrant-leather-edp-100ml--3-38-fl--oz--p20210721.html,VIBRANT LEATHER EDP 100ML (3.38 FL. OZ),2026-12-04
+49,Zara,brand,https://www.zara.com/us/en/gardenia-edp-90-ml--3-04-fl--oz--p20120824.html,GARDENIA EDP 90 ML (3.04 FL. OZ),2026-12-04
+50,FragranceNet,discounter,https://www.fragrancenet.com/cologne/nautica/nautica-voyage/edt,Nautica Voyage Eau de Toilette for Men,2026-12-04
+50,Jomashop,discounter,https://www.jomashop.com/nautica-perfume-nvomts34.html,Nautica Men's Voyage EDT Spray 3.4 oz Fragrances 031655531908,2026-12-04
+51,FragranceNet,discounter,https://www.fragrancenet.com/cologne/nautica/nautica-blue/edt,Nautica Blue Eau de Toilette,2026-12-04
+51,Jomashop,discounter,https://www.jomashop.com/nautica-nabmts34.html,Nautica Blue / Nautica EDT Spray 3.4 oz (100 ml) (m),2026-12-04
+52,FragranceNet,discounter,https://www.fragrancenet.com/cologne/nautica/nautica/edt,Nautica Classic Cologne,2026-12-04
+52,Jomashop,discounter,https://www.jomashop.com/nautica-nclmts34.html,Nautica Classic by Nautica EDT Spray 3.4 oz,2026-12-04
+53,FragranceNet,discounter,https://www.fragrancenet.com/cologne/michael-malul/michael-malul-ocean-noir/eau-de-parfum,Michael Malul Ocean Noir Cologne,2026-12-04
+53,Jomashop,discounter,https://www.jomashop.com/michael-malul-mens-ocean-noir-edp-spray-3-4-oz-fragrances-745178710411.html,Michael Malul Men's Ocean Noir EDP Spray 3.4 oz Fragrances 745178710411,2026-12-04
+54,FragranceNet,discounter,https://www.fragrancenet.com/cologne/michael-malul/michael-malul-citizen-jack-parfum/extrait-de-parfum,Michael Malul Citizen Jack Parfum Cologne for Men by Michael Malul at FragranceNet.com®,2026-12-04
+54,Jomashop,discounter,https://www.jomashop.com/michael-malul-mens-citizen-jack-parfum-extrait-de-parfum-spray-3-4-oz-fragrances-850067815297-00850067815297.html,Michael Malul Men's Citizen Jack Parfum Extrait de Parfum Spray 3.4 oz Fragrances 850067815297,2026-12-04
+55,FragranceNet,discounter,https://www.fragrancenet.com/perfume/michael-malul/michael-malul-upper-east/eau-de-parfum,Michael Malul Upper East Perfume for Women by Michael Malul at FragranceNet.com®,2026-12-04
+55,Jomashop,discounter,https://www.jomashop.com/michael-malul-ladies-upper-east-edp-spray-3-4-oz-fragrances-725765656971.html,Michael Malul Ladies Upper East EDP Spray 3.4 oz Fragrances 725765656971,2026-12-04
+56,FragranceNet,discounter,https://www.fragrancenet.com/fragrances/patek-maison/patek-maison-merakai-absolute/eau-de-parfum,Patek Maison Merakai Absolute Eau de Parfum,2026-12-04
+56,Jomashop,discounter,https://www.jomashop.com/patek-maison-unisex-merakai-absolute-edp-spray-3-4-oz-fragrances-850039142000.html,Patek Maison Unisex Merakai Absolute EDP Spray 3.4 oz Fragrances 850039142000,2026-12-04
+57,FragranceNet,discounter,https://www.fragrancenet.com/fragrances/patek-maison/patek-maison-merakai-devotion/eau-de-parfum,Patek Maison Merakai Devotion Eau de Parfum,2026-12-04
+57,Jomashop,discounter,https://www.jomashop.com/patek-maison-unisex-merakai-devotion-edp-spray-3-4-oz-fragrances-850039142048.html,Patek Maison Unisex Merakai Devotion EDP Spray 3.4 oz Fragrances 850039142048,2026-12-04
+58,FragranceNet,discounter,https://www.fragrancenet.com/fragrances/patek-maison/patek-maison-luminous-coral/eau-de-parfum,Patek Maison Luminous Coral Eau de Parfum,2026-12-04
+58,Jomashop,discounter,https://www.jomashop.com/patek-maison-unisex-luminous-coral-edp-spray-3-4-oz-fragrances-850039142017.html,Patek Maison Unisex Luminous Coral EDP Spray 3.4 oz (100ml),2026-12-04
+59,FragranceNet,discounter,https://www.fragrancenet.com/perfume/ariana-grande/cloud-ariana-grande/eau-de-parfum,Ariana Grande Cloud Perfume - Eau de Parfum for Women,2026-12-04
+59,Jomashop,discounter,https://www.jomashop.com/ariana-grande-ladies-cloud-edp-spray-1-7-oz-fragrances-812256023296.html,"Ariana Grande Ladies Cloud EDP Spray 1.7 oz Fragrances 812256023296 - Fragrances, Cloud - Jomashop",2026-12-04
+60,FragranceNet,discounter,https://www.fragrancenet.com/perfume/ariana-grande/ariana-grande-thank-u-next/eau-de-parfum,Ariana Grande Thank U Next Perfume,2026-12-04
+60,Jomashop,discounter,https://www.jomashop.com/ariana-grande-ladies-thank-you-next-edp-spray-3-4-oz-fragrances-812256024279.html,Ariana Grande Ladies Thank You Next EDP Spray 3.4 oz Fragrances 812256024279,2026-12-04
+61,FragranceNet,discounter,https://www.fragrancenet.com/perfume/ariana-grande/ari-by-ariana-grande/eau-de-parfum,Ari Eau de Parfum by Ariana Grande,2026-12-04
+61,Jomashop,discounter,https://www.jomashop.com/ariana-grande-perfume-aries34.html,Ari / Ariana Grande EDP Spray 3.4 oz (100 ml) (w),2026-12-04
+62,FragranceNet,discounter,https://www.fragrancenet.com/cologne/amouage/amouage-interlude/eau-de-parfum,Amouage Interlude Cologne,2026-12-04
+62,Jomashop,discounter,https://www.jomashop.com/amouage-mens-interlude-edp-spray-3-4-oz-fragrances-701666410195.html,"Amouage Men's Interlude EDP Spray 3.4 oz Fragrances 701666410195 - Fragrances, Interlude - Jomashop",2026-12-04
+63,FragranceNet,discounter,https://www.fragrancenet.com/cologne/amouage/amouage-reflection/eau-de-parfum,Amouage Reflection Man,2026-12-04
+63,Jomashop,discounter,https://www.jomashop.com/amouage-mens-reflection-edp-spray-3-4-oz-fragrances-701666410058.html,"Amouage Men's Reflection EDP Spray 3.4 oz Fragrances 701666410058 - Fragrances, Reflection - Jomashop",2026-12-04
+64,FragranceNet,discounter,https://www.fragrancenet.com/cologne/amouage/amouage-jubilation-xxv/eau-de-parfum,Amouage Jubilation XXV Eau de Parfum,2026-12-04
+64,Jomashop,discounter,https://www.jomashop.com/amouage-mens-jubilation-xxv-edp-spray-3-4-oz-fragrances-701666410072.html,"Amouage Men's Jubilation XXV EDP Spray 3.4 oz Fragrances 701666410072 - Fragrances, Jubilation Xxv - Jomashop",2026-12-04
+65,Jomashop,discounter,https://www.jomashop.com/amouage-unisex-guidance-edp-spray-3-4-oz-fragrances-701666410454.html,"Amouage Unisex Guidance EDP Spray 3.4 oz 701666410454 - Fragrances, Guidance - Jomashop",2026-12-04
+66,Jomashop,discounter,https://www.jomashop.com/comme-des-garcons-wonderwood-eau-de-parfum-spray-100ml-3-3oz-8411061707821.html,Comme Des Garcons - Wonderwood Eau De Parfum Spray 100ml/3.3oz,2026-12-04
+67,Comme des Garcons,brand,https://comme-des-garcons-parfum.com/products/black-comme-des-garcons,BLACK Comme des Garçons,2026-12-04
