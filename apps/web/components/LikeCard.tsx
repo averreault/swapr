@@ -5,7 +5,7 @@ import { useState, type MouseEvent, type ReactNode } from "react";
 import { amountText, CategoryChip, itemSubtitle, plugin } from "@/lib/category";
 import { userName } from "@/lib/engine";
 import { BottleArt } from "./BottleArt";
-import { BrandLine, CategoryFacts, Description, entryMainSeasonDist, FitRadar, MainSeasonBadge, NotePyramid, RatingLine } from "./Facts";
+import { BrandLine, CategoryFacts, Description, entryMainSeasonDist, FitRadar, MainSeasonBadge, NotePyramid, RatingLine, BuyNew } from "./Facts";
 import { useFlipHeight } from "./useFlipHeight";
 import { Swatch, topTags } from "./TradeParts";
 
@@ -91,6 +91,7 @@ export function LikeCard({ proposal: p, viewerId, direction, actions }: Props) {
           <CategoryFacts entry={entry} />
           {flipped && <FitRadar entry={entry} viewerId={viewerId} excludeItemId={p.me.gives.item.id} />}
           {flipped && <NotePyramid entry={entry} compact />}
+          <BuyNew entry={entry} />
 
           <div className="give-get">
             <div>

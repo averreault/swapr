@@ -15,6 +15,7 @@ import {
   NotePyramid,
   RatingLine,
   RetailLine,
+  BuyNew,
 } from "./Facts";
 import { Swatch, topTags } from "./TradeParts";
 import { useFlipHeight } from "./useFlipHeight";
@@ -174,6 +175,7 @@ export function ScorecardFlipCard({
             {flipped && <FitRadar entry={entry} viewerId={viewerId} excludeItemId={excludeItemId} />}
             {flipped && <NotePyramid entry={entry} compact />}
             <RetailLine entry={entry} />
+            <BuyNew entry={entry} />
           </div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import type { CatalogEntry, OwnedItem, User } from "@qzips/core";
+import type { CatalogEntry, OwnedItem, PurchaseLink, User } from "@qzips/core";
 import { toCatalogEntry, toOwnedItem, toUser, syntheticComps, type AdapterWarnings } from "./adapter";
 import * as seed from "./seed";
 
@@ -11,7 +11,16 @@ export * from "./adapter";
 export function loadSeed() {
   const brandById = new Map(seed.brands.map((b) => [b.brand_id, b]));
   const warnings: AdapterWarnings = { unknownNotes: new Map() };
-  const entries: CatalogEntry[] = seed.fragrances.map((f) => toCatalogEntry(f, brandById.get(f.brand_id), warnings));
+  // Discounters first, then the brand's own store.
+  const buyBy = new Map<string, PurchaseLink[]>();
+  for (const l of seed.buyLinks) {
+    buyBy.set(l.fragrance_id, [...(buyBy.get(l.fragrance_id) ?? []), { retailer: l.retailer, kind: l.kind, url: l.url }]);
+  }
+  for (const links of buyBy.values()) links.sort((a, b) => Number(a.kind === "brand") - Number(b.kind === "brand"));
+  const entries: CatalogEntry[] = seed.fragrances.map((f) => ({
+    ...toCatalogEntry(f, brandById.get(f.brand_id), warnings),
+    buyNew: buyBy.get(f.fragrance_id) ?? [],
+  }));
   const catalog = new Map(entries.map((e) => [e.id, e]));
   const users: User[] = seed.users.map(toUser);
   const itemsByUser = new Map<string, OwnedItem[]>();

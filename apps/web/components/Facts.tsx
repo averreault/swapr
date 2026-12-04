@@ -21,6 +21,7 @@ import {
 } from "@/lib/category";
 import { SCORE_INFO } from "@/lib/info";
 import { resolvedItemsOf } from "@/lib/engine";
+import { useId, useState } from "react";
 import { InfoTip } from "./InfoTip";
 import { AccordRadar } from "./viz/AccordRadar";
 import { SeasonWheel } from "./viz/SeasonWheel";
@@ -198,6 +199,56 @@ export function TrustBadge({ entry }: { entry: CatalogEntry }) {
 export function RetailLine({ entry }: { entry: CatalogEntry }) {
   const Line = ui.RetailLine;
   return <Line entry={entry} />;
+}
+
+/**
+ * "Buy new": verified stores selling this item new (discounters first, then
+ * the brand), so people can check the price themselves or skip the used
+ * offer. Opens an inline list (no popover, so card edges can't clip it).
+ * Greyed out when no verified store was found.
+ */
+export function BuyNew({ entry, compact = false }: { entry: CatalogEntry; compact?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const links = entry.buyNew ?? [];
+  const listId = useId();
+  if (!links.length) {
+    return (
+      <div className={`buy-new${compact ? " compact" : ""}`}>
+        <button type="button" className="btn btn-sm buy-btn" disabled aria-disabled title="We couldn't find a store selling this new">
+          Buy new
+        </button>
+        <span className="subtle">No store found selling it new</span>
+      </div>
+    );
+  }
+  return (
+    <div className={`buy-new${compact ? " compact" : ""}`}>
+      <button
+        type="button"
+        className="btn btn-sm buy-btn"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpen((o) => !o)}
+      >
+        Buy new {open ? "▴" : "▾"}
+      </button>
+      {!open && <span className="subtle">{links.length} {links.length === 1 ? "store" : "stores"}</span>}
+      {open && (
+        <ul id={listId} className="buy-list">
+          {links.map((l) => (
+            <li key={l.url}>
+              <a href={l.url} target="_blank" rel="noopener noreferrer">
+                <b>{l.retailer}</b>
+                <span className="subtle">{l.kind === "discounter" ? "Discount retailer" : "Official brand store"}</span>
+                <span aria-hidden>↗</span>
+              </a>
+            </li>
+          ))}
+          <li className="subtle buy-note">Opens the store in a new tab. Prices and stock are set by the store.</li>
+        </ul>
+      )}
+    </div>
+  );
 }
 
 /** Category-only scorecard facts (wine: vintage, region, grapes, structure, drinking window). */

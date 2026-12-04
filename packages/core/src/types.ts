@@ -111,6 +111,20 @@ export interface CatalogEntry {
   meta?: Readonly<Record<string, string | number>>;
   description?: string;
   imageUrl?: string;
+  /**
+   * Where to buy this item new, best first (discounters before the brand's
+   * own store). Empty or missing means no verified place was found.
+   */
+  buyNew?: readonly PurchaseLink[];
+}
+
+/** A verified place to buy an item new. */
+export interface PurchaseLink {
+  /** Shown to users, e.g. "Jomashop", "FragranceNet", "Dior". */
+  retailer: string;
+  /** "discounter" (lower prices) or "brand" (the brand's own store). */
+  kind: "discounter" | "brand";
+  url: string;
 }
 
 /** An observed resale (or ask) used to value used items. */

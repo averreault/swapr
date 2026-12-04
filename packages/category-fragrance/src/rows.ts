@@ -74,5 +74,16 @@ export interface CollectionRow {
   user_rating?: number | null;
 }
 
+/**
+ * A verified place to buy a fragrance new (data/buy_links.csv). Each URL was
+ * found in a search result for that exact fragrance, never constructed.
+ */
+export interface BuyLinkRow {
+  fragrance_id: string;
+  retailer: string;
+  kind: "discounter" | "brand";
+  url: string;
+}
+
 /** Fallback when a row has no retail_size_ml. */
 export const RETAIL_SIZE_ML = 100;

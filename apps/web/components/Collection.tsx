@@ -4,7 +4,7 @@ import { type CatalogEntry, type DistributionFeature, type WeightedSetFeature } 
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { amountText, axisExtras, labelFor, plugin, wheel, wheelExtras, words } from "@/lib/category";
-import { BrandLine, CategoryFacts, dominantAccords, entryMainSeasonDist, MainSeasonBadge, NotePyramid, RatingLine } from "./Facts";
+import { BrandLine, CategoryFacts, dominantAccords, entryMainSeasonDist, MainSeasonBadge, NotePyramid, RatingLine, BuyNew } from "./Facts";
 import { ChartInfo } from "./TradeParts";
 import { availableFrom, bestProposalForTheirItem, discoverFor, profileOf, resolvedItemsOf, tasteSummary, userName, valuationOf } from "@/lib/engine";
 import { useStore } from "@/lib/store";
@@ -130,6 +130,7 @@ function RecOwners({ entry, owners, viewerId }: { entry: CatalogEntry; owners: R
       </div>
       <CategoryFacts entry={entry} />
       <NotePyramid entry={entry} compact />
+      <BuyNew entry={entry} />
       <div><MainSeasonBadge dist={entryMainSeasonDist(entry)} /></div>
       {owners.length === 0 ? (
         <p className="subtle" style={{ marginBottom: 0 }}>Nobody has this one up for trade right now.</p>
