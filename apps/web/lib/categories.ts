@@ -38,7 +38,11 @@ export function switchCategory(id: CategoryId) {
     // Storage blocked: the switch can't stick, so don't reload into the old one.
     return;
   }
-  window.location.assign("/");
+  if (process.env.NEXT_PUBLIC_STATIC_EXPORT === "1") {
+    // Hosted static build: no "/" to go to, so reload this page on Discover.
+    history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.location.reload();
+  } else window.location.assign("/");
 }
 
 /**

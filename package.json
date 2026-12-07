@@ -11,7 +11,8 @@
     "test": "node scripts/build-fragrance-catalog.mjs --check && node scripts/build-wine-catalog.mjs --check && vitest run",
     "typecheck": "tsc -p packages/core && tsc -p packages/category-fragrance && tsc -p packages/category-wine && npm run typecheck -w @qzips/web",
     "data": "node scripts/build-fragrance-catalog.mjs && node scripts/build-wine-catalog.mjs",
-    "data:wine-cellar": "node scripts/generate-wine-cellar.mjs && node scripts/build-wine-catalog.mjs"
+    "data:wine-cellar": "node scripts/generate-wine-cellar.mjs && node scripts/build-wine-catalog.mjs",
+    "build:static": "node scripts/build-static.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

@@ -49,6 +49,9 @@ export class PhotoCheckError extends Error {
 }
 
 export async function runPhotoCheck(req: CheckRequest): Promise<PhotoCheck> {
+  // The hosted static build has no server to ask: enter everything by hand.
+  if (process.env.NEXT_PUBLIC_STATIC_EXPORT === "1")
+    throw new PhotoCheckError("Photo checks need the server version of the app.", true);
   const res = await fetch("/api/vision", {
     method: "POST",
     headers: { "content-type": "application/json" },

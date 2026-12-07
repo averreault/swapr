@@ -36,6 +36,10 @@ npm run dev        # http://localhost:3000
 ```
 
 ```bash
+npm run build:static   # self-contained static site in apps/web/out (browser storage, no photo checks)
+```
+
+```bash
 npm test           # checks the generated catalog is in sync, then runs tests
 ```
 

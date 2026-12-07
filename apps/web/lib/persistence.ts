@@ -158,7 +158,7 @@ function apiBackend(): Backend {
  * browser. Also returns the first load so the store doesn't fetch twice.
  */
 export async function connect(seedRows: readonly InventoryRow[]): Promise<{ backend: Backend; state: SavedState }> {
-  try {
+  if (process.env.NEXT_PUBLIC_STATIC_EXPORT !== "1") try {
     const res = await fetch("/api/state", { headers: { [CATEGORY_HEADER]: ui.id } });
     if (res.ok) {
       const body = (await res.json()) as { configured: boolean } & Partial<SavedState>;
