@@ -29,6 +29,10 @@ interface Props {
   actions?: ReactNode;
   /** Label for the bottle you'd get, e.g. "You get · from Riley". */
   getLabel?: string;
+  /** Inside a trade: the cash on the table (+ = you add) instead of the suggestion. */
+  cash?: number;
+  /** What that cash is, e.g. "Agreed". */
+  cashLabel?: string;
 }
 
 /**
@@ -36,9 +40,9 @@ interface Props {
  * on the right. Tap theirs to flip it to its scorecard; both cards grow
  * together so they always match.
  */
-export function TradePair({ proposal: p, viewerId, actions, getLabel }: Props) {
+export function TradePair({ proposal: p, viewerId, actions, getLabel, cash: cashOverride, cashLabel }: Props) {
   const other = p.them.userId;
-  const cash = p.suggestedCash; // + = you add cash
+  const cash = cashOverride ?? p.suggestedCash; // + = you add cash
   const myRating = p.me.gives.item.rating;
 
   return (
@@ -54,6 +58,7 @@ export function TradePair({ proposal: p, viewerId, actions, getLabel }: Props) {
         <div className="deal">
           <div className="deal-arrow" aria-hidden>⇄</div>
           <div className="deal-cash">
+            {cashLabel && <div className="subtle" style={{ fontWeight: 400 }}>{cashLabel}</div>}
             {cash === 0 ? "Even trade" : cash > 0 ? `You add ${money(cash)}` : `They add ${money(cash)}`}
           </div>
           <div className="deal-cost subtle tabular">

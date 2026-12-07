@@ -36,10 +36,34 @@ export const seedRows: readonly InventoryRow[] = data.rows.collection;
 export const seedInventory: ReadonlyMap<string, readonly OwnedItem[]> = data.itemsByUser;
 let inventory: ReadonlyMap<string, readonly OwnedItem[]> = seedInventory;
 
+/** Items promised in an agreed trade: nobody can trade them elsewhere. */
+let reserved: ReadonlySet<string> = new Set();
+let tradeable: ReadonlyMap<string, readonly OwnedItem[]> | null = null;
+
 /** Called by the store whenever the inventory changes. */
 export function setInventory(next: ReadonlyMap<string, readonly OwnedItem[]>) {
+  if (next !== inventory) tradeable = null;
   inventory = next;
 }
+
+/** Called by the store whenever the set of committed items changes. */
+export function setReserved(next: ReadonlySet<string>) {
+  const same = next.size === reserved.size && [...next].every((id) => reserved.has(id));
+  if (same) return;
+  reserved = next;
+  tradeable = null;
+}
+
+/** The inventory minus reserved items: what matching may pair up. */
+function tradeableInventory(): ReadonlyMap<string, readonly OwnedItem[]> {
+  if (tradeable) return tradeable;
+  if (!reserved.size) return (tradeable = inventory);
+  const m = new Map<string, readonly OwnedItem[]>();
+  for (const [u, items] of inventory) m.set(u, items.filter((i) => !reserved.has(i.id)));
+  return (tradeable = m);
+}
+
+export const isReserved = (itemId: string) => reserved.has(itemId);
 
 export const userName = (id: string) => userById.get(id)?.displayName ?? id;
 
@@ -80,7 +104,7 @@ export function feedFor(userId: string, opts: { mode: RecommendationMode; offerI
     plugin,
     catalog,
     comps,
-    itemsByUser: inventory,
+    itemsByUser: tradeableInventory(),
     viewerId: userId,
     offerItemIds: opts.offerIds,
     mode: opts.mode,
@@ -97,7 +121,7 @@ export const STANDOUT_SIMILARITY = 0.8;
  * a great match isn't missed just because it ranked outside the top 25.
  */
 export function standoutsFor(userId: string, mode: RecommendationMode, limit = 3) {
-  return findTrades({ plugin, catalog, comps, itemsByUser: inventory, viewerId: userId, mode, limit: 300 })
+  return findTrades({ plugin, catalog, comps, itemsByUser: tradeableInventory(), viewerId: userId, mode, limit: 300 })
     .filter((p) => p.me.receivesScores.similarity.overall >= STANDOUT_SIMILARITY)
     .sort((a, b) => b.me.receivesScores.similarity.overall - a.me.receivesScores.similarity.overall)
     .slice(0, limit);
@@ -109,7 +133,7 @@ export function standoutsFor(userId: string, mode: RecommendationMode, limit = 3
  */
 export function proposalFor(viewerId: string, myItemId: string, theirItemId: string, mode: RecommendationMode) {
   return (
-    findTrades({ plugin, catalog, comps, itemsByUser: inventory, viewerId, offerItemIds: [myItemId], mode, limit: 1000, diversify: false }).find(
+    findTrades({ plugin, catalog, comps, itemsByUser: tradeableInventory(), viewerId, offerItemIds: [myItemId], mode, limit: 1000, diversify: false }).find(
       (p) => p.them.gives.item.id === theirItemId,
     ) ?? null
   );
@@ -118,7 +142,7 @@ export function proposalFor(viewerId: string, myItemId: string, theirItemId: str
 /** Best trade proposal involving one of their bottles, for "like this bottle" from My shelf. */
 export function bestProposalForTheirItem(viewerId: string, theirItemId: string, mode: RecommendationMode) {
   return (
-    findTrades({ plugin, catalog, comps, itemsByUser: inventory, viewerId, mode, limit: 1000, diversify: false }).find(
+    findTrades({ plugin, catalog, comps, itemsByUser: tradeableInventory(), viewerId, mode, limit: 1000, diversify: false }).find(
       (p) => p.them.gives.item.id === theirItemId,
     ) ?? null
   );
@@ -144,7 +168,7 @@ export function availableFrom(catalogId: string, exceptUser?: string) {
   const out: { userId: string; item: OwnedItem }[] = [];
   for (const [userId, items] of inventory) {
     if (userId === exceptUser) continue;
-    for (const item of items) if (item.catalogId === catalogId && item.availability !== "keep") out.push({ userId, item });
+    for (const item of items) if (item.catalogId === catalogId && item.availability !== "keep" && !reserved.has(item.id)) out.push({ userId, item });
   }
   return out;
 }

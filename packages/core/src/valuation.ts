@@ -67,7 +67,7 @@ export function valueItem(
   }
   pricePerUnit *= sizeFactor;
 
-  const units = item.size * clamp01(item.fill);
+  const units = (Number.isFinite(item.size) && item.size > 0 ? item.size : 0) * clamp01(Number.isFinite(item.fill) ? item.fill : 0);
   let estimate = pricePerUnit * units;
 
   const fillMargin = item.fill > 0 ? params.fillUncertainty / item.fill : 1;
@@ -90,7 +90,8 @@ export function valueItem(
   margin = Math.round(margin * 100) / 100;
   return {
     estimate: round2(estimate),
-    low: round2(estimate * (1 - margin)),
+    // A margin above 100% (a nearly empty bottle) would put the low end below $0.
+    low: round2(Math.max(0, estimate * (1 - margin))),
     high: round2(estimate * (1 + margin)),
     margin,
     pricePerUnit: round2(pricePerUnit),

@@ -46,6 +46,8 @@ CREATE TABLE IF NOT EXISTS wine_trades (
 );
 CREATE INDEX IF NOT EXISTS wine_trades_party_a_idx ON wine_trades(party_a);
 CREATE INDEX IF NOT EXISTS wine_trades_party_b_idx ON wine_trades(party_b);
+-- Key of the like that opened the trade (the proposal's own key changes if a bottle is swapped).
+ALTER TABLE wine_trades ADD COLUMN IF NOT EXISTS origin_key TEXT;
 
 ALTER TABLE wineries    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE wines       ENABLE ROW LEVEL SECURITY;

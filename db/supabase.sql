@@ -61,6 +61,8 @@ CREATE TABLE IF NOT EXISTS trades (
 );
 CREATE INDEX IF NOT EXISTS trades_party_a_idx ON trades(party_a);
 CREATE INDEX IF NOT EXISTS trades_party_b_idx ON trades(party_b);
+-- Key of the like that opened the trade (the proposal's own key changes if a bottle is swapped).
+ALTER TABLE trades ADD COLUMN IF NOT EXISTS origin_key TEXT;
 
 -- 4. Trade Success Probability: of the proposals people decided on, how many
 -- did both sides accept, and how many completed? Per mode.
@@ -77,6 +79,37 @@ FROM decided d
 LEFT JOIN trades t ON t.proposal_key = d.proposal_key
 GROUP BY d.mode;
 
+-- 4b. Team review queue: listings a seller's photo scan couldn't verify on
+-- its own (apps/web/app/api/reviews). Shared by both categories. item_id is a
+-- collection.bottle_id or a cellar.cellar_id, so it has no foreign key.
+CREATE TABLE IF NOT EXISTS bottle_reviews (
+  review_id   TEXT PRIMARY KEY,
+  category    TEXT NOT NULL CHECK (category IN ('fragrance','wine')),
+  item_id     TEXT NOT NULL,
+  owner_id    INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  data        JSONB NOT NULL,                   -- listing, reasons, photo check, notes
+  photos      JSONB NOT NULL DEFAULT '[]',      -- base64 JPEGs, scaled down
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  decided_at  TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS bottle_reviews_queue_idx ON bottle_reviews(category, status, created_at);
+
+-- 4c. Photo checks, written by /api/vision itself (never by the browser), so
+-- the other side of a trade and the hub see the same verification as the
+-- seller. item_id is set when the check is attached to a bottle.
+CREATE TABLE IF NOT EXISTS photo_checks (
+  check_id    TEXT PRIMARY KEY,
+  category    TEXT NOT NULL CHECK (category IN ('fragrance','wine')),
+  stage       TEXT NOT NULL CHECK (stage IN ('listing','hub')),
+  mode        TEXT NOT NULL CHECK (mode IN ('identify','inspect')),
+  item_id     TEXT,
+  owner_id    INTEGER REFERENCES users(user_id) ON DELETE CASCADE,
+  data        JSONB NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS photo_checks_item_idx ON photo_checks(category, item_id, created_at);
+
 -- 5. Lock the tables to the server (service role bypasses RLS).
 ALTER TABLE brands     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fragrances ENABLE ROW LEVEL SECURITY;
@@ -84,3 +117,5 @@ ALTER TABLE users      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE collection ENABLE ROW LEVEL SECURITY;
 ALTER TABLE swipes     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE trades     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE bottle_reviews ENABLE ROW LEVEL SECURITY;
+ALTER TABLE photo_checks   ENABLE ROW LEVEL SECURITY;

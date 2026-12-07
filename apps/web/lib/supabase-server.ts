@@ -20,7 +20,7 @@ export function supabaseServer(): SupabaseClient | null {
 /** The DB uses integer ids (data/catalog.sql); the app uses strings. */
 export const toDbId = (id: string) => {
   const n = Number(id);
-  if (!Number.isInteger(n)) throw new Error(`not an integer id: ${id}`);
+  if (!/^\d+$/.test(String(id)) || !Number.isSafeInteger(n) || n < 1) throw new Error(`not a valid id: ${id}`);
   return n;
 };
 export const fromDbId = (id: number | string | null) => (id == null ? "" : String(id));

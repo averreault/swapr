@@ -16,13 +16,18 @@ export function PhotoPicker({ photos, onChange, disabled }: { photos: Photo[]; o
   const add = async (files: FileList | null) => {
     if (!files?.length) return;
     setError(null);
-    try {
-      const read = await Promise.all([...files].slice(0, MAX - photos.length).map(readPhoto));
-      onChange([...photos, ...read]);
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    // Read each file on its own, so one bad photo doesn't drop the good ones.
+    const results = await Promise.allSettled([...files].slice(0, MAX - photos.length).map(readPhoto));
+    const read = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    if (failed) setError((failed.reason as Error).message);
+    if (files.length > MAX - photos.length) setError(`Up to ${MAX} photos`);
+    if (read.length) onChange([...photos, ...read]);
     if (input.current) input.current.value = "";
+  };
+  const remove = (i: number) => {
+    URL.revokeObjectURL(photos[i]!.preview);
+    onChange(photos.filter((_, j) => j !== i));
   };
   return (
     <div className="photo-picker">
@@ -34,7 +39,7 @@ export function PhotoPicker({ photos, onChange, disabled }: { photos: Photo[]; o
           <span key={p.preview} className="photo-thumb">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={p.preview} alt={`Photo ${i + 1}`} />
-            <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => onChange(photos.filter((_, j) => j !== i))} disabled={disabled}>✕</button>
+            <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => remove(i)} disabled={disabled}>✕</button>
           </span>
         ))}
         {photos.length < MAX && (
@@ -84,6 +89,7 @@ export function CheckReport({ check, showFill = true }: { check: PhotoCheck; sho
       <dl className="check-facts">
         {check.labelText && <><dt>Label reads</dt><dd>“{check.labelText}”</dd></>}
         {check.batchCode && <><dt>Batch code</dt><dd className="tabular">{check.batchCode}</dd></>}
+        {check.sizeEstimate !== undefined && <><dt>{ui.id === "wine" ? "Bottles seen" : "Size on label"}</dt><dd className="tabular">{check.sizeEstimate}{ui.id === "wine" ? "" : " ml"}</dd></>}
         {showFill && check.fillEstimate !== undefined && (
           <><dt>{fillWord} from photos</dt><dd>about {Math.round(check.fillEstimate * 100)}% <span className="subtle">· {check.fillReasoning}</span></dd></>
         )}

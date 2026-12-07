@@ -40,8 +40,9 @@ export function Discover() {
       swipe(p, "no");
       return;
     }
-    swipe(p, "yes", "bottle");
-    setNotice(`You liked ${who}'s ${p.them.gives.entry.name}. It's in Likes; if ${who} accepts, you'll negotiate in Trades.`);
+    const r = swipe(p, "yes", "bottle");
+    if (r === "matched") setNotice(`${who} already liked this trade too: it's a match. Negotiate in Trades.`);
+    else if (r === "pending") setNotice(`You liked ${who}'s ${p.them.gives.entry.name}. It's in Likes; if ${who} accepts, you'll negotiate in Trades.`);
   };
   const decide = (d: "pass" | "like") => current && decideOn(current, d);
   const seeIt = (p: TradeProposal) => {

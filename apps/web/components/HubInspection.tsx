@@ -5,10 +5,18 @@ import { useState } from "react";
 import { amountText, plugin, ui, words } from "@/lib/category";
 import { userName } from "@/lib/engine";
 import { VERIFY_CONFIG } from "@/lib/verify-config";
+import { bottleStatus, useReviews } from "@/lib/reviews";
 import { runPhotoCheck, useListingChecks, type Photo } from "@/lib/vision";
 import { CheckPill, CheckReport, PhotoPicker } from "./PhotoCheck";
+import { VerifyPill } from "./Verification";
 
 const cfg = VERIFY_CONFIG[ui.id];
+
+/** Digits and at most one decimal point. */
+const decimal = (v: string) => {
+  const [whole, ...rest] = v.replace(/[^0-9.]/g, "").split(".");
+  return rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole!;
+};
 
 const REC_COPY = {
   pass: { label: "Recommend pass", cls: "ok" },
@@ -23,6 +31,8 @@ const REC_COPY = {
 export function HubInspection({ ownerId, item, entry, onDecide }: { ownerId: string; item: OwnedItem; entry: CatalogEntry; onDecide: (passed: boolean) => void }) {
   const { checks } = useListingChecks();
   const listing = checks[item.id];
+  const { reviews } = useReviews();
+  const status = bottleStatus(item, listing, reviews);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [hub, setHub] = useState<PhotoCheck | null>(null);
   const [busy, setBusy] = useState(false);
@@ -31,7 +41,14 @@ export function HubInspection({ ownerId, item, entry, onDecide }: { ownerId: str
   const [empty, setEmpty] = useState("");
 
   const scale = cfg.scale ? fillFromWeight({ grossG: Number(gross), emptyG: Number(empty), density: cfg.scale.density }, item.size) : null;
-  const assessment = assessInspection(item.fill, { photo: hub ?? undefined, scaleFill: scale?.fill }, plugin.valuation);
+  const overFull = !!scale && scale.ml > item.size * 1.05;
+  // Wine lots: did the photos show every bottle? Fragrance: does the label match the size?
+  const counted = !cfg.scale && hub?.sizeEstimate !== undefined ? Math.floor(hub.sizeEstimate) : null;
+  const sizeIssue =
+    counted !== null && counted < item.size ? `The photos show ${counted} of ${item.size} bottles`
+    : cfg.scale && hub?.sizeEstimate !== undefined && Math.abs(hub.sizeEstimate - item.size) > item.size * 0.1 ? `The label shows ${hub.sizeEstimate} ml, listed as ${item.size} ml`
+    : undefined;
+  const assessment = assessInspection(item.fill, { photo: hub ?? undefined, scaleFill: scale?.fill, scaleOverFull: overFull, sizeIssue }, plugin.valuation);
   const rec = REC_COPY[assessment.recommendation];
 
   const run = async () => {
@@ -54,7 +71,10 @@ export function HubInspection({ ownerId, item, entry, onDecide }: { ownerId: str
           <h4 style={{ margin: 0 }}>{entry.brand} — {entry.name}</h4>
           <div className="subtle">Listed as {amountText(item)}</div>
         </div>
-        {listing ? <span className="subtle">Seller's pre-check: <CheckPill check={listing} /></span> : <span className="subtle">No seller pre-check</span>}
+        <span className="subtle" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+          <span>Listing: <VerifyPill status={status} /></span>
+          {listing ? <span>Seller's pre-check: <CheckPill check={listing} /></span> : <span>No seller pre-check</span>}
+        </span>
       </div>
 
       <div className="hub-grid">
@@ -66,14 +86,19 @@ export function HubInspection({ ownerId, item, entry, onDecide }: { ownerId: str
             {error && <span className="subtle" style={{ color: "var(--bad)" }}>{error}</span>}
           </div>
           {hub && <CheckReport check={hub} />}
+          {counted !== null && (
+            <div className={counted >= item.size ? "subtle" : "banner"}>
+              Bottles counted in the photos: <b>{counted}</b> of {item.size} listed{counted < item.size ? ". Photograph the whole lot, or count them by hand." : "."}
+            </div>
+          )}
         </div>
 
         {cfg.scale && (
           <div className="stack" style={{ gap: 8 }}>
             <b>2. Scale</b>
             <div className="form-grid">
-              <label className="field">Weight now (g)<input inputMode="decimal" value={gross} onChange={(e) => setGross(e.target.value.replace(/[^0-9.]/g, ""))} /></label>
-              <label className="field">Same bottle empty (g)<input inputMode="decimal" value={empty} onChange={(e) => setEmpty(e.target.value.replace(/[^0-9.]/g, ""))} /></label>
+              <label className="field">Weight now (g)<input inputMode="decimal" value={gross} onChange={(e) => setGross(decimal(e.target.value))} /></label>
+              <label className="field">Same bottle empty (g)<input inputMode="decimal" value={empty} onChange={(e) => setEmpty(decimal(e.target.value))} /></label>
             </div>
             <span className="subtle">
               Weigh an empty reference bottle of the same {item.size} ml model (cap on, as weighed now); we don't have empty weights on file yet. {cfg.scale.densityNote}.
@@ -81,7 +106,7 @@ export function HubInspection({ ownerId, item, entry, onDecide }: { ownerId: str
             {scale ? (
               <div>
                 About <b className="tabular">{Math.round(scale.ml)} ml</b> left = <b className="tabular">{Math.round(scale.fill * 100)}%</b> of {item.size} ml
-                {scale.ml > item.size * 1.05 && <div className="subtle" style={{ color: "var(--warn)" }}>That's more than a full {item.size} ml bottle: check the empty weight and the listed size.</div>}
+                {overFull && <div className="subtle" style={{ color: "var(--warn)" }}>That's more than a full {item.size} ml bottle: check the empty weight and the listed size.</div>}
               </div>
             ) : Number(gross) > 0 && Number(empty) > 0 ? null : (
               <span className="subtle">Enter both weights to measure the {words.condition}.</span>

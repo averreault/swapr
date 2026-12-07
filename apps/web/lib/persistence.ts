@@ -13,6 +13,7 @@
 import type { SwipeRecord, Trade, TradeProposal } from "@qzips/core";
 import { rowIdOf, ui, withRowId, type InventoryRow } from "./category";
 import { CATEGORY_HEADER } from "./db-schema";
+import { LOCAL_KEYS } from "./local-keys";
 
 export interface StoredSwipe extends SwipeRecord {
   /** Kept for "yes" swipes so pending likes can be shown after a reload. */
@@ -22,6 +23,8 @@ export interface StoredSwipe extends SwipeRecord {
 export interface StoredTrade {
   trade: Trade;
   proposal: TradeProposal;
+  /** Key of the like that opened it (the proposal's key changes if a bottle is swapped). */
+  originKey?: string;
 }
 
 export interface SavedState {
@@ -29,6 +32,8 @@ export interface SavedState {
   inventory: InventoryRow[] | null;
   swipes: StoredSwipe[];
   trades: StoredTrade[];
+  /** Browser only: the highest bottle id ever given out, so a removed bottle's id is never reused. */
+  lastId?: number;
 }
 
 export interface Backend {
@@ -48,15 +53,26 @@ export interface Backend {
 // Browser (localStorage)
 // ---------------------------------------------------------------------------
 
-// Fragrance keeps the original key so existing demo data survives.
-const KEY = ui.id === "fragrance" ? "swapr:v1" : `swapr:${ui.id}:v1`;
+const KEY = LOCAL_KEYS.state;
+
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+const isTradeRecord = (x: unknown): x is StoredTrade =>
+  isObj(x) && isObj(x.trade) && isObj(x.proposal) && typeof x.trade.id === "string" && Array.isArray(x.trade.history) && isObj(x.proposal.me) && isObj(x.proposal.them);
+const isSwipe = (x: unknown): x is StoredSwipe => isObj(x) && typeof x.userId === "string" && typeof x.proposalKey === "string" && (x.decision === "yes" || x.decision === "no");
 
 function readLocal(): SavedState {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (raw) {
-      const s = JSON.parse(raw) as Partial<SavedState>;
-      return { inventory: s.inventory ?? null, swipes: s.swipes ?? [], trades: s.trades ?? [] };
+      // Anything malformed (an old version, a hand edit) is dropped, not trusted.
+      const s = JSON.parse(raw) as unknown;
+      if (isObj(s))
+        return {
+          inventory: Array.isArray(s.inventory) ? (s.inventory.filter(isObj) as unknown as InventoryRow[]) : null,
+          swipes: Array.isArray(s.swipes) ? s.swipes.filter(isSwipe) : [],
+          trades: Array.isArray(s.trades) ? s.trades.filter(isTradeRecord) : [],
+          lastId: typeof s.lastId === "number" ? s.lastId : undefined,
+        };
     }
   } catch {
     // Private window or blocked storage: start fresh.
@@ -68,7 +84,7 @@ function writeLocal(s: SavedState) {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(s));
   } catch {
-    // Storage full or blocked: keep working in memory.
+    throw new Error("This browser's storage is full or blocked, so the change wasn't saved");
   }
 }
 
@@ -83,10 +99,13 @@ export function browserBackend(seedRows: readonly InventoryRow[]): Backend {
       let saved!: InventoryRow;
       update((s) => {
         const inv = s.inventory ?? [...seedRows];
-        const id = rowIdOf(row) || String(inv.reduce((m, r) => Math.max(m, Number(rowIdOf(r)) || 0), 0) + 1);
+        // New ids only ever go up (never a removed bottle's id: its checks,
+        // reviews and likes must not attach to the new one).
+        const top = Math.max(s.lastId ?? 0, ...seedRows.map((r) => Number(rowIdOf(r)) || 0), ...inv.map((r) => Number(rowIdOf(r)) || 0));
+        const id = rowIdOf(row) || String(top + 1);
         saved = withRowId(row, id);
         const i = inv.findIndex((r) => rowIdOf(r) === id);
-        return { ...s, inventory: i >= 0 ? inv.map((r, j) => (j === i ? saved : r)) : [...inv, saved] };
+        return { ...s, lastId: Math.max(top, Number(id) || 0), inventory: i >= 0 ? inv.map((r, j) => (j === i ? saved : r)) : [...inv, saved] };
       });
       return saved;
     },
@@ -107,7 +126,7 @@ export function browserBackend(seedRows: readonly InventoryRow[]): Backend {
     },
     async reset() {
       try {
-        window.localStorage.removeItem(KEY);
+        for (const k of [LOCAL_KEYS.state, LOCAL_KEYS.checks, LOCAL_KEYS.reviews]) window.localStorage.removeItem(k);
       } catch {
         // ignore
       }

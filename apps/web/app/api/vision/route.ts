@@ -14,11 +14,12 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { CatalogEntry, PhotoCheck } from "@qzips/core";
-import { loadSeed as loadFragrance } from "@qzips/category-fragrance";
-import { loadSeed as loadWine } from "@qzips/category-wine";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { isCategoryId, type CategoryId } from "@/lib/categories";
+import { allow, readJson } from "@/lib/rate-limit";
+import { catalogFor } from "@/lib/server-catalog";
+import { supabaseServer } from "@/lib/supabase-server";
 import { VERIFY_CONFIG } from "@/lib/verify-config";
 
 export const runtime = "nodejs";
@@ -27,7 +28,20 @@ export const maxDuration = 60;
 
 const MEDIA = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 const MAX_PHOTOS = 4;
-const MAX_PHOTO_CHARS = 7_000_000; // ~5 MB of base64 per photo
+// The browser sends JPEGs scaled to 1568 px (well under 1 MB). 3M base64
+// chars is ~2.2 MB: room to spare, and under the API's 5 MB per image.
+const MAX_PHOTO_CHARS = 3_000_000;
+const MAX_BODY = MAX_PHOTOS * MAX_PHOTO_CHARS + 10_000;
+/** Per client: photo checks are a paid model call. */
+const RATE = { max: 12, windowMs: 10 * 60_000 };
+
+/** First bytes of each image type, as base64. */
+const MAGIC: Record<(typeof MEDIA)[number], string[]> = {
+  "image/jpeg": ["/9j/"],
+  "image/png": ["iVBORw0KGgo"],
+  "image/webp": ["UklGR"],
+  "image/gif": ["R0lGODdh", "R0lGODlh"],
+};
 
 const Body = z.object({
   category: z.string(),
@@ -57,10 +71,6 @@ const Finding = z.object({
   photo_issues: z.array(z.string()).describe("What the photos don't show well enough, e.g. 'batch code not visible'."),
 });
 
-const catalogs: Partial<Record<CategoryId, Map<string, CatalogEntry>>> = {};
-function catalogFor(id: CategoryId): Map<string, CatalogEntry> {
-  return (catalogs[id] ??= (id === "wine" ? loadWine() : loadFragrance()).catalog);
-}
 
 /** One line per entry, for the identify prompt and the listing description. */
 function describeEntry(category: CategoryId, e: CatalogEntry): string {
@@ -86,25 +96,30 @@ function taskText(category: CategoryId, body: z.infer<typeof Body>, entry: Catal
       "A collector is adding this item to their collection. Identify which catalog entry the photos show, and check it the same way you would at listing time.",
       `Catalog (id | ${category === "wine" ? "producer | wine | vintage | type | region" : "brand | name | concentration | size"}):\n${lines}`,
       "Set match_id to the matching id only when the brand and name (and the vintage, for wine) are legible or unmistakable; otherwise null. A different concentration or vintage is a different entry.",
+      category === "wine" ? "For size_estimate, count the bottles of this wine visible in the photos." : "For size_estimate, read the size from the label; null if it isn't legible.",
       fill,
     ].join("\n\n");
   }
   const where = body.stage === "hub" ? "at our inspection hub, on arrival" : "by the seller, when listing it";
-  const declared = body.declared
+  // The seller's own claim is left out of their pre-check, so it can't anchor
+  // the estimate the app then compares with that claim. The hub sees it.
+  const declared = body.declared && body.stage === "hub"
     ? `Listed size: ${body.declared.size} ${category === "wine" ? "bottles" : "ml"}. Listed ${category === "wine" ? "condition" : "fill"}: ${Math.round(body.declared.fill * 100)}%.`
     : "";
   return [
     `These photos were taken ${where}. The listing says the item is: ${entry ? describeEntry(category, entry) : "unknown"}. ${declared}`,
-    "Check that the photos show that exact item, look for signs it isn't genuine, and estimate how much is left (or its condition). Flag any mismatch with the listing.",
+    `Check that the photos show that exact item, look for signs it isn't genuine, and estimate how much is left (or its condition) from what you see. Flag any mismatch with the listing.${category === "wine" ? " Count the bottles of this wine visible in the photos for size_estimate." : " Read the size from the label for size_estimate."}`,
     fill,
     "Set match_id to null.",
   ].join("\n\n");
 }
 
-const toCheck = (f: z.infer<typeof Finding>, catalog: Map<string, CatalogEntry>): PhotoCheck => {
+const toCheck = (f: z.infer<typeof Finding>, catalog: Map<string, CatalogEntry>, mode: PhotoCheck["mode"], inspectedId?: string): PhotoCheck => {
   const clamp = (x: number | null) => (x == null || !Number.isFinite(x) ? undefined : Math.max(0, Math.min(1, x)));
   return {
-    catalogId: f.match_id && catalog.has(f.match_id) ? f.match_id : undefined,
+    mode,
+    // identify: what the model matched. inspect: the listing it was checked against.
+    catalogId: mode === "identify" ? (f.match_id && catalog.has(f.match_id) ? f.match_id : undefined) : inspectedId,
     matchConfidence: clamp(f.match_confidence),
     labelText: f.label_text,
     batchCode: f.batch_code ?? undefined,
@@ -127,9 +142,21 @@ export async function POST(req: NextRequest) {
   if (code && req.headers.get("x-access-code") !== code) {
     return NextResponse.json({ error: "Photo checks need the access code", needsCode: true }, { status: 401 });
   }
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  let raw: unknown;
+  try {
+    raw = await readJson(req, MAX_BODY);
+  } catch {
+    return NextResponse.json({ error: "Those photos are too large. Try fewer or smaller photos." }, { status: 413 });
+  }
+  const parsed = Body.safeParse(raw);
   if (!parsed.success) return NextResponse.json({ error: "Bad request: " + parsed.error.issues[0]?.message }, { status: 400 });
   const body = parsed.data;
+  if (body.photos.some((p) => !MAGIC[p.mediaType].some((m) => p.data.startsWith(m))))
+    return NextResponse.json({ error: "One of the photos isn't a JPEG, PNG, WebP or GIF image" }, { status: 400 });
+  if (body.declared && !(body.declared.size > 0 && body.declared.fill >= 0 && body.declared.fill <= 1))
+    return NextResponse.json({ error: "Bad request: declared size and fill" }, { status: 400 });
+  if (!allow(req, "vision", RATE.max, RATE.windowMs))
+    return NextResponse.json({ error: "Too many photo checks from here. Try again in a few minutes." }, { status: 429 });
   if (!isCategoryId(body.category)) return NextResponse.json({ error: "unknown category" }, { status: 400 });
   const category = body.category;
   const catalog = catalogFor(category);
@@ -156,15 +183,26 @@ export async function POST(req: NextRequest) {
         },
       ],
     });
-    if (msg.stop_reason === "refusal") return NextResponse.json({ error: "The photo check declined these photos. Check by hand." }, { status: 422 });
-    if (!msg.parsed_output) return NextResponse.json({ error: "The photo check didn't return a usable answer. Try again." }, { status: 502 });
-    return NextResponse.json(toCheck(msg.parsed_output, catalog));
+    if (msg.stop_reason === "refusal") return NextResponse.json({ error: "The photo check declined these photos" }, { status: 422 });
+    if (msg.stop_reason === "max_tokens" || !msg.parsed_output) return NextResponse.json({ error: "The photo check didn't return a usable answer. Try again." }, { status: 502 });
+    const check = toCheck(msg.parsed_output, catalog, body.mode, entry?.id);
+    // Save it where the other side of a trade and the hub can see it; the
+    // browser attaches it to a bottle by id (/api/checks), never by sending findings.
+    const db = supabaseServer();
+    if (db) {
+      check.id = crypto.randomUUID();
+      const { error } = await db.from("photo_checks").insert({ check_id: check.id, category, stage: body.stage, mode: body.mode, data: check, created_at: check.checkedAt });
+      if (error) return NextResponse.json({ error: "Couldn't save the photo check" }, { status: 500 });
+    }
+    return NextResponse.json(check);
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) return NextResponse.json({ error: "The server's Anthropic API key was rejected" }, { status: 503 });
     if (e instanceof Anthropic.RateLimitError) return NextResponse.json({ error: "Too many photo checks right now. Try again in a minute." }, { status: 429 });
-    if (e instanceof Anthropic.BadRequestError) return NextResponse.json({ error: `Photo check failed: ${e.message}` }, { status: 400 });
+    if (e instanceof Anthropic.BadRequestError) return NextResponse.json({ error: "The photo check couldn't read these photos. Try other photos." }, { status: 400 });
     if (e instanceof Anthropic.APIConnectionError) return NextResponse.json({ error: "Couldn't reach the photo check service" }, { status: 502 });
     if (e instanceof Anthropic.APIError) return NextResponse.json({ error: `Photo check failed (${e.status})` }, { status: 502 });
+    // e.g. an answer that couldn't be parsed.
+    if (e instanceof Anthropic.AnthropicError) return NextResponse.json({ error: "The photo check didn't return a usable answer. Try again." }, { status: 502 });
     throw e;
   }
 }
