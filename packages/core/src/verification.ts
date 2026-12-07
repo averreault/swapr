@@ -24,6 +24,8 @@ export interface CheckFlag {
 
 /** What a photo check found. */
 export interface PhotoCheck {
+  /** Server-issued id when the check was saved where others can see it (Supabase). */
+  id?: string;
   /**
    * identify: the model was asked which catalog entry this is (catalogId is its answer).
    * inspect: it was told the listing and asked whether the photos match it.
@@ -82,11 +84,14 @@ export interface VerifyListingOptions {
   /** Lowest match confidence that counts as the right item. Default 0.8. */
   minConfidence?: number;
   /**
-   * Compare the size read from the photos with the listed size (fragrance:
-   * the label says 100 ml). Off when photos can't show the whole size (a lot
-   * of wine bottles).
+   * How the size seen in the photos must compare with the listed size:
+   * - "label": the label shows the whole size (a 100 ml bottle): must match,
+   *   and a scan that couldn't read it can't verify.
+   * - "count": the photos show items to count (a lot of wine bottles): at
+   *   least the listed number must be visible.
+   * Default: size isn't checked.
    */
-  checkSize?: boolean;
+  sizeCheck?: "label" | "count";
   /** Allowed size difference as a share of the listed size. Default 0.1. */
   sizeTolerance?: number;
   /** What the fill number is called in reasons: "fill" (default), "condition". */
@@ -110,15 +115,16 @@ export function verifyListing(
   const notes: string[] = [];
   const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-  // The right item.
+  // The right item. Every check names the catalog entry it is about: the one
+  // it identified, or (inspect) the one it was checked against.
   let itemOk = true;
   const confidence = check.matchConfidence ?? 0;
-  if (check.mode !== "inspect" && check.catalogId === undefined) {
+  if (check.catalogId === undefined) {
     itemOk = false;
     reasons.push("The photos didn't show which one it is clearly enough");
-  } else if (check.mode !== "inspect" && check.catalogId !== listing.catalogId) {
+  } else if (check.catalogId !== listing.catalogId) {
     itemOk = false;
-    reasons.push("You chose a different one than the photos show");
+    reasons.push(check.mode === "inspect" ? "These photos were checked against a different listing" : "You chose a different one than the photos show");
   } else if (confidence < minConfidence) {
     itemOk = false;
     reasons.push(`Not sure the photos show this exact one (${pct(confidence)} match)`);
@@ -144,11 +150,23 @@ export function verifyListing(
   // The right amount. Photos are rougher than a scale: twice the tolerance.
   let amountOk = true;
   const fillWord = opts.fillWord ?? "fill";
-  if (opts.checkSize && check.sizeEstimate !== undefined && listing.size > 0) {
+  if (!(listing.size > 0) || !Number.isFinite(listing.fill)) {
+    amountOk = false;
+    reasons.push("The listing has no valid amount");
+  } else if (opts.sizeCheck === "label") {
     const tol = opts.sizeTolerance ?? 0.1;
-    if (Math.abs(check.sizeEstimate - listing.size) > listing.size * tol) {
+    if (check.sizeEstimate === undefined) {
+      amountOk = false;
+      reasons.push("The photos didn't show the size on the label");
+    } else if (Math.abs(check.sizeEstimate - listing.size) > listing.size * tol) {
       amountOk = false;
       reasons.push(`The label shows ${check.sizeEstimate}, listed as ${listing.size}`);
+    }
+  } else if (opts.sizeCheck === "count") {
+    const seen = Math.floor(check.sizeEstimate ?? 0);
+    if (seen < listing.size) {
+      amountOk = false;
+      reasons.push(seen > 0 ? `The photos show ${seen}, listed as ${listing.size}` : "The photos didn't show how many there are");
     }
   }
   if (check.fillEstimate === undefined) {
@@ -186,14 +204,23 @@ export interface InspectionAssessment {
  */
 export function assessInspection(
   declaredFill: number,
-  evidence: { photo?: PhotoCheck; scaleFill?: number },
+  evidence: { photo?: PhotoCheck; scaleFill?: number; scaleOverFull?: boolean; sizeIssue?: string },
   params: ValuationParams,
+  minConfidence = 0.8,
 ): InspectionAssessment {
   const reasons: string[] = [];
   let fail = false;
   let unsure = false;
 
-  const { photo, scaleFill } = evidence;
+  const { photo, scaleFill, scaleOverFull, sizeIssue } = evidence;
+  if (sizeIssue) {
+    unsure = true;
+    reasons.push(sizeIssue);
+  }
+  if (scaleOverFull) {
+    unsure = true;
+    reasons.push("The scale reads more than a full bottle: check the empty weight and the listed size");
+  }
   const measuredBy = scaleFill !== undefined ? "scale" : photo?.fillEstimate !== undefined ? "photo" : undefined;
   const measuredFill = scaleFill ?? photo?.fillEstimate;
   let fillOk: boolean | undefined;
@@ -225,7 +252,14 @@ export function assessInspection(
       unsure = true;
       reasons.push(...warnings.map((f) => f.issue));
     }
-    if (photo.authenticity === "concerns" && !serious.length) unsure = true;
+    if (photo.authenticity === "concerns" && !serious.length) {
+      unsure = true;
+      reasons.push("Possible signs it isn't genuine");
+    }
+    if ((photo.matchConfidence ?? 0) < minConfidence) {
+      unsure = true;
+      reasons.push(`Not sure the photos show the listed item (${Math.round((photo.matchConfidence ?? 0) * 100)}% match)`);
+    }
     if (photo.authenticity === "cannot-tell") {
       unsure = true;
       reasons.push("Photos weren't clear enough to judge authenticity");

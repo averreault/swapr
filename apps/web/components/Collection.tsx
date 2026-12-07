@@ -46,8 +46,12 @@ export function Collection() {
         <div className="grid-3">
           <div><div className="eyebrow">{userName(viewerId)}'s {words.shelf}</div><h1 className="tabular">{items.length} {plugin.viz.itemNounPlural}</h1></div>
           <div><div className="eyebrow">Estimated value</div><h1 className="tabular">${Math.round(total.est)}</h1><div className="subtle tabular">${Math.round(total.lo)}–${Math.round(total.hi)}</div></div>
-          <div><div className="eyebrow">Your style</div><h2 style={{ marginTop: 4 }}>{topAccords.map((t) => labelFor(radarSpec.key, t)).join(" · ")}</h2>
-            <div className="subtle">Rarely: {missing.map((t) => labelFor(radarSpec.key, t)).join(", ")}{gaps.length ? ` · ${gaps.join(", ")}` : ""}</div></div>
+          {items.length ? (
+            <div><div className="eyebrow">Your style</div><h2 style={{ marginTop: 4 }}>{topAccords.map((t) => labelFor(radarSpec.key, t)).join(" · ")}</h2>
+              <div className="subtle">Rarely: {missing.map((t) => labelFor(radarSpec.key, t)).join(", ")}{gaps.length ? ` · ${gaps.join(", ")}` : ""}</div></div>
+          ) : (
+            <div><div className="eyebrow">Your style</div><h2 style={{ marginTop: 4 }} className="muted">Not yet</h2><div className="subtle">Scan a {plugin.viz.itemNoun} below to start your {words.shelf}.</div></div>
+          )}
         </div>
       </section>
 
@@ -152,8 +156,9 @@ function RecOwners({ entry, owners, viewerId }: { entry: CatalogEntry; owners: R
                     className="btn btn-like btn-sm"
                     disabled={liked}
                     onClick={() => {
-                      swipe(p, "yes", "bottle");
-                      setNotice(`You liked ${userName(userId)}'s ${entry.name}. If they accept, you'll negotiate in Trades.`);
+                      const r = swipe(p, "yes", "bottle");
+                      if (r === "matched") setNotice(`${userName(userId)} already liked this trade too: it's a match. Negotiate in Trades.`);
+                      else if (r === "pending") setNotice(`You liked ${userName(userId)}'s ${entry.name}. If they accept, you'll negotiate in Trades.`);
                     }}
                   >
                     {liked ? "Liked ✓" : `♡ Like ${plugin.viz.itemNoun}`}

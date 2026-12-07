@@ -14,6 +14,7 @@ import { verifyListing, type ListingVerification, type OwnedItem, type PhotoChec
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { plugin, ui } from "./category";
 import { CATEGORY_HEADER } from "./db-schema";
+import { LOCAL_KEYS } from "./local-keys";
 import type { BottleReview, ReviewStatus } from "./review-types";
 import { VERIFY_CONFIG } from "./verify-config";
 
@@ -21,7 +22,7 @@ const cfg = VERIFY_CONFIG[ui.id];
 
 /** Can this photo check verify this listing on its own? */
 export function verifyItem(listing: { catalogId: string; size: number; fill: number }, check: PhotoCheck | undefined): ListingVerification {
-  return verifyListing(listing, check, plugin.valuation, { checkSize: cfg.sizeFromPhotos, fillWord: cfg.fillWord });
+  return verifyListing(listing, check, plugin.valuation, { sizeCheck: cfg.sizeCheck, fillWord: cfg.fillWord });
 }
 
 export type BottleStatusKind = "verified" | "team-verified" | "in-review" | "rejected" | "unverified";
@@ -43,9 +44,11 @@ export function bottleStatus(item: OwnedItem, check: PhotoCheck | undefined, rev
   const verification = check ? verifyItem(listing, check) : undefined;
   const current = review && sameListing(review.listing, listing);
   if (review?.status === "approved" && current) return { kind: "team-verified", review, verification };
+  // A person's rejection stands for this listing: a later scan can't overturn
+  // it. The seller changes the listing or sends new photos to the team.
+  if (review?.status === "rejected" && current) return { kind: "rejected", review, verification };
   if (verification?.verdict === "verified") return { kind: "verified", review, verification };
   if (review?.status === "pending" && current) return { kind: "in-review", review, verification };
-  if (review?.status === "rejected" && current) return { kind: "rejected", review, verification };
   return { kind: "unverified", review, verification };
 }
 
@@ -59,7 +62,7 @@ interface QueueState {
   error: string | null;
 }
 
-const KEY = ui.id === "fragrance" ? "swapr:reviews" : `swapr:${ui.id}:reviews`;
+const KEY = LOCAL_KEYS.reviews;
 let state: QueueState = { storage: "loading", reviews: [], error: null };
 let started = false;
 const listeners = new Set<() => void>();
@@ -70,7 +73,12 @@ const set = (patch: Partial<QueueState>) => {
 
 function readLocal(): BottleReview[] {
   try {
-    return JSON.parse(window.localStorage.getItem(KEY) ?? "[]");
+    const raw = JSON.parse(window.localStorage.getItem(KEY) ?? "[]") as unknown;
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(
+      (r): r is BottleReview =>
+        !!r && typeof r === "object" && typeof r.id === "string" && typeof r.itemId === "string" && !!r.listing && Array.isArray(r.photos) && Array.isArray(r.reasons) && typeof r.createdAt === "string",
+    );
   } catch {
     return [];
   }
@@ -87,44 +95,44 @@ function writeLocal(reviews: BottleReview[]): string | null {
 const headers = { "content-type": "application/json", [CATEGORY_HEADER]: ui.id };
 
 async function load() {
+  let res: Response;
   try {
-    const res = await fetch("/api/reviews", { headers });
-    const body = (await res.json()) as { configured?: boolean; reviews?: BottleReview[]; error?: string };
-    if (res.ok && body.configured) return set({ storage: "supabase", reviews: body.reviews ?? [] });
-    if (!res.ok) set({ error: body.error ?? `Couldn't load reviews (${res.status})` });
+    res = await fetch("/api/reviews", { headers });
   } catch {
     // No API: keep the queue in this browser.
+    return set({ storage: "browser", reviews: readLocal() });
   }
-  set({ storage: "browser", reviews: readLocal() });
+  const body = (await res.json().catch(() => ({}))) as { configured?: boolean; reviews?: BottleReview[]; error?: string };
+  if (res.ok && body.configured) return set({ storage: "supabase", reviews: body.reviews ?? [] });
+  if (res.ok) return set({ storage: "browser", reviews: readLocal() });
+  // Supabase is set up but the load failed: don't quietly switch to this browser.
+  set({ storage: "supabase", error: body.error ?? `Couldn't load reviews (${res.status})` });
 }
 
-export type NewReview = Omit<BottleReview, "id" | "category" | "status" | "createdAt">;
+export type NewReview = Omit<BottleReview, "id" | "category" | "status" | "createdAt" | "title">;
 
 async function submit(input: NewReview): Promise<{ notified: boolean }> {
-  const review: BottleReview = {
-    ...input,
-    id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `r${Date.now()}${Math.random().toString(36).slice(2)}`,
-    category: ui.id,
-    status: "pending",
-    createdAt: new Date().toISOString(),
-  };
-  let saved = false;
-  let notified = false;
-  try {
-    const res = await fetch("/api/reviews", { method: "POST", headers, body: JSON.stringify(review) });
-    const body = (await res.json().catch(() => ({}))) as { saved?: boolean; notified?: boolean; error?: string };
-    if (!res.ok && state.storage === "supabase") throw new Error(body.error ?? `Couldn't send it to the team (${res.status})`);
-    saved = !!body.saved;
-    notified = !!body.notified;
-  } catch (e) {
-    if (state.storage === "supabase") throw e;
-  }
-  const reviews = [review, ...state.reviews];
-  set({ reviews, error: saved ? null : writeLocal(reviews) });
-  return { notified };
+  if (state.reviews.some((r) => r.itemId === input.itemId && r.status === "pending" && sameListing(r.listing, input.listing)))
+    throw new Error("Our team is already checking this one");
+  const id = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `r${Date.now()}${Math.random().toString(36).slice(2)}`;
+  // The server checks it and sets the title and time (and saves it, with Supabase).
+  const res = await fetch("/api/reviews", { method: "POST", headers, body: JSON.stringify({ ...input, id }) });
+  const body = (await res.json().catch(() => ({}))) as { saved?: boolean; notified?: boolean; review?: BottleReview; error?: string };
+  if (!res.ok || !body.review) throw new Error(body.error ?? `Couldn't send it to the team (${res.status})`);
+  const reviews = [body.review, ...state.reviews];
+  set({ reviews, error: body.saved ? null : writeLocal(reviews) });
+  return { notified: !!body.notified };
+}
+
+/** Forget a removed bottle's reviews (browser only; the server keeps them for the record). */
+export function forgetReviews(itemId: string) {
+  if (state.storage !== "browser" || !state.reviews.some((r) => r.itemId === itemId)) return;
+  const reviews = state.reviews.filter((r) => r.itemId !== itemId);
+  set({ reviews, error: writeLocal(reviews) });
 }
 
 async function decide(id: string, status: Exclude<ReviewStatus, "pending">, teamNote?: string) {
+  if (state.reviews.find((r) => r.id === id)?.status !== "pending") throw new Error("Already decided");
   let decidedAt = new Date().toISOString();
   if (state.storage === "supabase") {
     const res = await fetch("/api/reviews", { method: "PATCH", headers, body: JSON.stringify({ id, status, teamNote: teamNote || undefined }) });

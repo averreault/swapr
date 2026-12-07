@@ -24,8 +24,9 @@ export function Likes() {
   const list = tab === "incoming" ? incoming : sent;
 
   const decide = (p: TradeProposal, d: "accept" | "pass") => {
-    answerLike(p, d);
-    if (d === "accept") flash(`You accepted ${userName(p.them.userId)}'s like. Negotiate the details in Trades.`);
+    const err = answerLike(p, d);
+    if (err) flash(err);
+    else if (d === "accept") flash(`You accepted ${userName(p.them.userId)}'s like. Negotiate the details in Trades.`);
   };
   const flash = (m: string) => {
     setToast(m);

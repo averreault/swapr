@@ -1,11 +1,11 @@
 "use client";
 
-import { RECOMMENDATION_MODES, type SuccessFunnel, type TradeEvent, type TradeProposal, type TradeState } from "@qzips/core";
+import { MAX_TRADE_CASH, RECOMMENDATION_MODES, type SuccessFunnel, type TradeEvent, type TradeProposal, type TradeState } from "@qzips/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { amountText, MODE_COPY, plugin, ui, words } from "@/lib/category";
-import { resolvedItemsOf, userName } from "@/lib/engine";
+import { isReserved, resolvedItemsOf, userName } from "@/lib/engine";
 import { useStore, type MatchRecord } from "@/lib/store";
 import { VERIFY_CONFIG } from "@/lib/verify-config";
 import { HubInspection } from "./HubInspection";
@@ -158,12 +158,13 @@ const toDraft = (viewerCash: number): CashDraft =>
 const draftCash = (d: CashDraft): number | null => {
   if (d.dir === "even") return 0;
   const n = Math.round(Number(d.text));
-  if (!d.text.trim() || !Number.isFinite(n) || n <= 0) return null;
+  if (!d.text.trim() || !Number.isFinite(n) || n <= 0 || n > MAX_TRADE_CASH) return null;
   return d.dir === "i-pay" ? n : -n;
 };
 
 function CashInput({ draft, onChange, otherName }: { draft: CashDraft; onChange: (d: CashDraft) => void; otherName: string }) {
   const missing = draft.dir !== "even" && draftCash(draft) === null;
+  const tooMuch = Number(draft.text) > MAX_TRADE_CASH;
   return (
     <span className="row" style={{ gap: 6 }}>
       <select
@@ -186,17 +187,17 @@ function CashInput({ draft, onChange, otherName }: { draft: CashDraft; onChange:
             aria-invalid={missing}
             placeholder="0"
             value={draft.text}
-            onChange={(e) => onChange({ dir: draft.dir, text: e.target.value.replace(/[^0-9]/g, "") })}
+            onChange={(e) => onChange({ dir: draft.dir, text: e.target.value.replace(/[^0-9]/g, "").slice(0, 7) })}
           />
         </label>
       )}
-      {missing && <span className="subtle" role="status">Enter an amount</span>}
+      {missing && <span className="subtle" role="status">{tooMuch ? `Up to ${money(MAX_TRADE_CASH)}` : "Enter an amount"}</span>}
     </span>
   );
 }
 
 function TradeRow({ m }: { m: MatchRecord }) {
-  const { advance, viewerId, setOffer, changeMyBottle } = useStore();
+  const { advance, viewerId, setOffer, changeMyBottle, cancelTrade } = useStore();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const { trade, proposal: p } = m;
@@ -227,7 +228,7 @@ function TradeRow({ m }: { m: MatchRecord }) {
   // Simulated reply: they accept anything at least as good for them as the
   // value-balancing amount (within $5); otherwise they meet you halfway.
   const likelyAccept = offerCash !== null && offerCash >= suggested - 5;
-  const counter = offerCash === null ? suggested : Math.max(offerCash + 5, round5((offerCash + suggested) / 2));
+  const counter = Math.min(MAX_TRADE_CASH, offerCash === null ? suggested : Math.max(offerCash + 5, round5((offerCash + suggested) / 2)));
 
   const backToMatching = () => {
     setOffer([mine.gives.item.id]);
@@ -278,7 +279,7 @@ function TradeRow({ m }: { m: MatchRecord }) {
         </span>
       </div>
       <div style={{ margin: "12px 0" }}>
-        <TradePair proposal={viewerSide} viewerId={viewerId} getLabel={`You get · from ${otherName}`} />
+        <TradePair proposal={viewerSide} viewerId={viewerId} getLabel={`You get · from ${otherName}`} cash={offerCash ?? undefined} cashLabel={trade.offer ? (trade.state === "negotiating" ? "Current offer" : "Agreed") : undefined} />
       </div>
       {trade.state === "matched" && (
         <MyBottlePicker
@@ -320,13 +321,24 @@ function TradeRow({ m }: { m: MatchRecord }) {
             >
               {trade.offer ? (offerByMe ? "Change offer" : "Counter") : "Send offer"}
             </button>
-            {trade.state === "negotiating" && (
+            {trade.state === "negotiating" ? (
               <button className="btn btn-danger" onClick={() => fire({ type: "DECLINE", by: viewerId })}>Decline</button>
+            ) : (
+              <button className="btn btn-danger" onClick={() => window.confirm(`Cancel this trade with ${otherName}?`) && setError(cancelTrade(trade.id))}>Cancel trade</button>
             )}
           </div>
         </div>
       )}
 
+      {trade.state === "agreed" && (
+        <div className="row" style={{ marginTop: 12 }}>
+          <span className="muted">Agreed: {describe(offerCash ?? 0)}. Both {plugin.viz.itemNounPlural} are now promised to this trade until it ends.</span>
+          <button className="btn btn-danger btn-sm" onClick={() => window.confirm(`Cancel this trade with ${otherName}? Nothing has shipped yet.`) && setError(cancelTrade(trade.id))}>Cancel trade</button>
+        </div>
+      )}
+      {trade.state === "completed" && (
+        <p className="muted">Done: {theirs.gives.entry.name} is now on your {words.shelf}, and your {mine.gives.entry.name} on {otherName}'s.</p>
+      )}
       {trade.state === "no-deal" && (
         <div className="row" style={{ marginTop: 12 }}>
           <span className="muted">No deal. Find another trade for your {mine.gives.entry.name}, or list it for sale instead.</span>
@@ -372,7 +384,8 @@ function TradeRow({ m }: { m: MatchRecord }) {
 /** Before any offer: choose which of your bottles to put in the trade. */
 function MyBottlePicker({ current, otherName, onPick }: { current: string; otherName: string; onPick: (itemId: string) => void }) {
   const { viewerId } = useStore();
-  const mine = resolvedItemsOf(viewerId);
+  // Not ones promised to another trade (the current one always stays listed).
+  const mine = resolvedItemsOf(viewerId).filter((r) => r.item.id === current || !isReserved(r.item.id));
   return (
     <label className="row" style={{ gap: 8, marginBottom: 4 }}>
       <span className="subtle">Offer {otherName}</span>

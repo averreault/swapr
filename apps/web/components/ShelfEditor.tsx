@@ -49,7 +49,6 @@ async function sendToTeam(
   return submit({
     itemId: a.item.id,
     ownerId: a.item.ownerId,
-    title: `${a.entry.brand} — ${a.entry.name}`,
     listing: { catalogId: a.item.catalogId, size: a.item.size, fill: a.item.fill },
     reasons: a.reasons,
     check: a.check ?? undefined,
@@ -69,8 +68,9 @@ function TeamNote({ value, onChange, disabled }: { value: string; onChange: (v: 
 
 /** The viewer's bottles, editable: rating, status, size / quantity, fill / condition, price; add and remove. */
 export function ShelfEditor({ items, vals }: { items: ResolvedItem[]; vals: Valuation[] }) {
-  const { updateBottle, removeBottle } = useStore();
+  const { updateBottle, removeBottle, tradeOf, setNotice, viewerId } = useStore();
   const [editing, setEditing] = useState<string | null>(null);
+  const tell = (err: string | null) => err && setNotice(err);
   const [checking, setChecking] = useState<string | null>(null);
   const { checks, save } = useListingChecks();
   const { reviews } = useReviews();
@@ -100,7 +100,7 @@ export function ShelfEditor({ items, vals }: { items: ResolvedItem[]; vals: Valu
                     </button>
                   </td>
                   <td className="tabular">{amountText(r.item)}</td>
-                  <td><Stars value={r.item.rating} label={`Your rating for ${r.entry.name}`} onChange={(rating) => updateBottle(r.item.id, { rating })} /></td>
+                  <td><Stars value={r.item.rating} label={`Your rating for ${r.entry.name}`} onChange={(rating) => tell(updateBottle(r.item.id, { rating }))} /></td>
                   <td className="tabular">${Math.round(vals[i]!.estimate)} <span className="subtle">(${Math.round(vals[i]!.low)}–${Math.round(vals[i]!.high)}, {vals[i]!.basis === "comps" ? `${vals[i]!.compCount} comps` : "retail-based"})</span></td>
                   <td className="tabular">{vals[i]!.ownerPrice ? <>${vals[i]!.ownerPrice!.value} <span className="subtle">{vals[i]!.ownerPrice!.position === "within" ? "in range" : vals[i]!.ownerPrice!.position}</span></> : <span className="subtle">—</span>}</td>
                   <td>
@@ -108,13 +108,17 @@ export function ShelfEditor({ items, vals }: { items: ResolvedItem[]; vals: Valu
                       className="input"
                       aria-label={`Trade status for ${r.entry.name}`}
                       value={r.item.availability}
-                      onChange={(e) => updateBottle(r.item.id, { availability: e.target.value as Availability })}
+                      onChange={(e) => tell(updateBottle(r.item.id, { availability: e.target.value as Availability }))}
                     >
                       {STATUS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                     </select>
                   </td>
                   <td style={{ whiteSpace: "nowrap" }}>
-                    <button className="btn btn-sm" onClick={() => setEditing(r.item.id)}>Edit</button>{" "}
+                    {tradeOf(r.item.id) ? (
+                      <span className="subtle" title="Its details are locked while it's in a trade">🔒 In a trade </span>
+                    ) : (
+                      <><button className="btn btn-sm" onClick={() => setEditing(r.item.id)}>Edit</button>{" "}</>
+                    )}
                     <button className="btn btn-sm" onClick={() => setChecking(checking === r.item.id ? null : r.item.id)} aria-expanded={checking === r.item.id}>
                       📷 {checks[r.item.id] ? "Recheck" : "Verify"}
                     </button>{" "}
@@ -122,7 +126,7 @@ export function ShelfEditor({ items, vals }: { items: ResolvedItem[]; vals: Valu
                       className="btn btn-sm btn-danger"
                       aria-label={`Remove ${r.entry.name}`}
                       onClick={() => {
-                        if (window.confirm(`Remove ${r.entry.name} from your ${words.shelf}?`)) removeBottle(r.item.id);
+                        if (window.confirm(`Remove ${r.entry.name} from your ${words.shelf}?`)) tell(removeBottle(r.item.id));
                       }}
                     >
                       ✕
@@ -142,7 +146,8 @@ export function ShelfEditor({ items, vals }: { items: ResolvedItem[]; vals: Valu
           </tbody>
         </table>
       </div>
-      <AddBottle onChecked={save} />
+      {/* A new viewer starts a fresh scan (the bottle is added to whoever is viewing). */}
+      <AddBottle key={viewerId} onChecked={save} />
     </section>
   );
 }
@@ -151,7 +156,7 @@ export function ShelfEditor({ items, vals }: { items: ResolvedItem[]; vals: Valu
  * Verify a bottle already listed: scan it, and if the scan can't verify it
  * (or isn't available), send the photos to our team.
  */
-function ListingCheck({ r, existing, status, onDone, onClose }: { r: ResolvedItem; existing?: PhotoCheck; status: BottleStatus; onDone: (c: PhotoCheck) => void; onClose: () => void }) {
+function ListingCheck({ r, existing, status, onDone, onClose }: { r: ResolvedItem; existing?: PhotoCheck; status: BottleStatus; onDone: (c: PhotoCheck) => Promise<void>; onClose: () => void }) {
   const { submit } = useReviews();
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [busy, setBusy] = useState(false);
@@ -170,24 +175,35 @@ function ListingCheck({ r, existing, status, onDone, onClose }: { r: ResolvedIte
     setScanFailed(false);
     setSent(null);
     try {
-      const c = await runPhotoCheck({ mode: "inspect", stage: "listing", catalogId: r.entry.id, declared: { size: r.item.size, fill: r.item.fill }, photos });
-      onDone(c);
+      let c: PhotoCheck;
+      try {
+        c = await runPhotoCheck({ mode: "inspect", stage: "listing", catalogId: r.entry.id, declared: { size: r.item.size, fill: r.item.fill }, photos });
+      } catch (e) {
+        setError((e as Error).message);
+        setScanFailed(true);
+        return;
+      }
       setFresh(c);
+      await onDone(c);
     } catch (e) {
       setError((e as Error).message);
-      setScanFailed(true);
     } finally {
       setBusy(false);
     }
   };
 
   const verification = fresh ? verifyItem({ catalogId: r.item.catalogId, size: r.item.size, fill: r.item.fill }, fresh) : status.verification;
-  const canSend = photos.length > 0 && (scanFailed || (fresh && verification?.verdict === "needs-review"));
+  const rejected = status.kind === "rejected";
+  // One open review at a time; after a rejection, new photos always go to a person.
+  const canSend = photos.length > 0 && status.kind !== "in-review" && (scanFailed || (!!fresh && (verification?.verdict === "needs-review" || rejected)));
   const send = async () => {
     setSending(true);
     setError(null);
     try {
-      const reasons = fresh && verification ? verification.reasons : ["The photo scan wasn't available"];
+      const reasons = [
+        ...(rejected ? ["New photos after our team couldn't verify it"] : []),
+        ...(fresh && verification ? verification.reasons : ["The photo scan wasn't available"]),
+      ];
       const { notified } = await sendToTeam(submit, { item: r.item, entry: r.entry, check: fresh, photos, reasons, note });
       setSent(notified ? "Sent. Our team has been notified and will check the photos by hand." : "Sent. Our team will check the photos by hand.");
       setPhotos([]);
@@ -217,7 +233,10 @@ function ListingCheck({ r, existing, status, onDone, onClose }: { r: ResolvedIte
         )}
       </div>
       {shown && <CheckReport check={shown} />}
-      {verification && shown && status.kind !== "team-verified" && status.kind !== "in-review" && (
+      {rejected && fresh && verification?.verdict === "verified" && (
+        <div className="banner">The scan looks fine, but our team's decision stands until they see these photos. Send them to our team.</div>
+      )}
+      {verification && shown && status.kind !== "team-verified" && status.kind !== "in-review" && !(rejected && verification.verdict === "verified") && (
         <VerdictBox v={verification} noun={noun} pending={fresh ? "Edit the listing if it's wrong, or send these photos to our team to check by hand." : "Edit the listing if it's wrong, or scan it again: if the scan still can't verify it, you can send the photos to our team."} />
       )}
       {sent && <div className="banner">{sent}</div>}
@@ -235,13 +254,21 @@ function ListingCheck({ r, existing, status, onDone, onClose }: { r: ResolvedIte
 
 function EditRow({ r, onDone }: { r: ResolvedItem; onDone: () => void }) {
   const { updateBottle } = useStore();
+  const [saveErr, setSaveErr] = useState<string | null>(null);
   const [size, setSize] = useState(String(r.item.size));
   const [fill, setFill] = useState(String(Math.round(r.item.fill * 100)));
   const [price, setPrice] = useState(r.item.ownerPrice == null ? "" : String(r.item.ownerPrice));
-  const err = validate(size, fill, price);
+  const err = validate(size, fill, price) ?? saveErr;
+  const origFill = String(Math.round(r.item.fill * 100));
   const save = () => {
-    if (err) return;
-    updateBottle(r.item.id, { size: Number(size), fill: Number(fill) / 100, ownerPrice: price === "" ? undefined : Number(price) });
+    if (validate(size, fill, price)) return;
+    // An untouched fill keeps its exact value (re-rounding it would clear a verification).
+    const e = updateBottle(r.item.id, {
+      size: Number(size),
+      fill: fill.trim() === origFill ? r.item.fill : Number(fill) / 100,
+      ownerPrice: price.trim() === "" ? undefined : Number(price),
+    });
+    if (e) return setSaveErr(e);
     onDone();
   };
   return (
@@ -276,13 +303,13 @@ function EditRow({ r, onDone }: { r: ResolvedItem; onDone: () => void }) {
 }
 
 function validate(size: string, fill: string, price: string): string | null {
-  const s = Number(size), f = Number(fill), p = Number(price);
+  const s = Number(size.trim()), f = Number(fill.trim()), p = Number(price.trim());
   const sizeName = amount.sizeLabel.replace(/ \(.*\)$/, "");
   const fillName = amount.fillLabel.replace(/ \(.*\)$/, "");
-  if (!size || !Number.isFinite(s) || s <= 0 || s > amount.sizeMax || (amount.sizeDefault === 1 && !Number.isInteger(s)))
-    return `${sizeName} must be 1–${amount.sizeMax}`;
-  if (fill === "" || !Number.isFinite(f) || f < 0 || f > 100) return `${fillName} must be 0–100%`;
-  if (price !== "" && (!Number.isFinite(p) || p < 0)) return "Price must be a number";
+  // Whole numbers only: ml and bottles are saved as integers.
+  if (!/^\d+$/.test(size.trim()) || !Number.isInteger(s) || s < 1 || s > amount.sizeMax) return `${sizeName} must be a whole number, 1–${amount.sizeMax}`;
+  if (!/^\d+$/.test(fill.trim()) || f < 0 || f > 100) return `${fillName} must be a whole number, 0–100`;
+  if (price.trim() !== "" && (!/^\d+(\.\d{1,2})?$/.test(price.trim()) || !Number.isFinite(p) || p < 0 || p > 1_000_000)) return "Price must be an amount like 120 or 120.50";
   return null;
 }
 
@@ -294,7 +321,7 @@ type AddStep = "closed" | "photos" | "identify" | "amount" | "details";
  * scan can't run does the seller enter it themselves, and then the photos go
  * to our team. The scan's photo check is kept as the bottle's listing pre-check.
  */
-function AddBottle({ onChecked }: { onChecked: (itemId: string, c: PhotoCheck) => void }) {
+function AddBottle({ onChecked }: { onChecked: (itemId: string, c: PhotoCheck) => Promise<void> }) {
   const { addBottle, storage, setNotice } = useStore();
   const { submit: submitReview } = useReviews();
   const [scanFailed, setScanFailed] = useState(false);
@@ -372,12 +399,15 @@ function AddBottle({ onChecked }: { onChecked: (itemId: string, c: PhotoCheck) =
       fill: Number(fill) / 100,
       availability,
       rating,
-      ownerPrice: price === "" ? undefined : Number(price),
+      ownerPrice: price.trim() === "" ? undefined : Number(price),
     };
     try {
       const item = await addBottle(input);
-      if (check) onChecked(item.id, check);
-      if (toTeam && entry) {
+      let attachErr: string | null = null;
+      if (check) await onChecked(item.id, check).catch((e: Error) => { attachErr = e.message; });
+      if (attachErr) {
+        setNotice(`Added, but its photo check couldn't be saved (${attachErr}). Use Verify on the ${plugin.viz.itemNoun} to scan it again.`);
+      } else if (toTeam && entry) {
         try {
           const reasons = verdict ? verdict.reasons : ["The photo scan wasn't available"];
           const { notified } = await sendToTeam(submitReview, { item, entry, check, photos, reasons, note });

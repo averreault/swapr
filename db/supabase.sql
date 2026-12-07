@@ -61,6 +61,8 @@ CREATE TABLE IF NOT EXISTS trades (
 );
 CREATE INDEX IF NOT EXISTS trades_party_a_idx ON trades(party_a);
 CREATE INDEX IF NOT EXISTS trades_party_b_idx ON trades(party_b);
+-- Key of the like that opened the trade (the proposal's own key changes if a bottle is swapped).
+ALTER TABLE trades ADD COLUMN IF NOT EXISTS origin_key TEXT;
 
 -- 4. Trade Success Probability: of the proposals people decided on, how many
 -- did both sides accept, and how many completed? Per mode.
@@ -93,6 +95,21 @@ CREATE TABLE IF NOT EXISTS bottle_reviews (
 );
 CREATE INDEX IF NOT EXISTS bottle_reviews_queue_idx ON bottle_reviews(category, status, created_at);
 
+-- 4c. Photo checks, written by /api/vision itself (never by the browser), so
+-- the other side of a trade and the hub see the same verification as the
+-- seller. item_id is set when the check is attached to a bottle.
+CREATE TABLE IF NOT EXISTS photo_checks (
+  check_id    TEXT PRIMARY KEY,
+  category    TEXT NOT NULL CHECK (category IN ('fragrance','wine')),
+  stage       TEXT NOT NULL CHECK (stage IN ('listing','hub')),
+  mode        TEXT NOT NULL CHECK (mode IN ('identify','inspect')),
+  item_id     TEXT,
+  owner_id    INTEGER REFERENCES users(user_id) ON DELETE CASCADE,
+  data        JSONB NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS photo_checks_item_idx ON photo_checks(category, item_id, created_at);
+
 -- 5. Lock the tables to the server (service role bypasses RLS).
 ALTER TABLE brands     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fragrances ENABLE ROW LEVEL SECURITY;
@@ -101,3 +118,4 @@ ALTER TABLE collection ENABLE ROW LEVEL SECURITY;
 ALTER TABLE swipes     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE trades     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE bottle_reviews ENABLE ROW LEVEL SECURITY;
+ALTER TABLE photo_checks   ENABLE ROW LEVEL SECURITY;

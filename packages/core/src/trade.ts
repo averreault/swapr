@@ -29,7 +29,19 @@ export type TradeEvent =
   | { type: "FUNDS_CLEARED" }
   | { type: "DELIVERED" }
   | { type: "RESOLVE_DISPUTE"; outcome: "renegotiate" | "return" }
-  | { type: "CANCEL" };
+  | { type: "CANCEL"; by?: string }
+  /** Before any offer: one party swaps which of their items they give. */
+  | { type: "REPLACE_ITEMS"; partyA: string; partyB: string; itemA: string; itemB: string };
+
+/** Largest cash amount either way in one trade. */
+export const MAX_TRADE_CASH = 100_000;
+
+/** Trades that are over: nothing more can happen to them. */
+export const CLOSED_STATES: readonly TradeState[] = ["completed", "no-deal", "cancelled"];
+/** Trades where both sides committed their items: those items can't be traded elsewhere. */
+export const COMMITTED_STATES: readonly TradeState[] = ["agreed", "awaiting-inbound", "inspecting", "settling", "disputed"];
+export const isClosed = (s: TradeState) => CLOSED_STATES.includes(s);
+export const isCommitted = (s: TradeState) => COMMITTED_STATES.includes(s);
 
 export interface Offer {
   by: string;
@@ -47,7 +59,8 @@ export interface Trade {
   offer?: Offer;
   received: Record<string, boolean>;
   inspection: Record<string, boolean | undefined>;
-  history: { state: TradeState; event: TradeEvent["type"] }[];
+  /** Every event applied, with the state it led to. `e` (the full event) lets a server replay it. */
+  history: { state: TradeState; event: TradeEvent["type"]; e?: TradeEvent }[];
 }
 
 export function newTrade(
@@ -90,9 +103,21 @@ export function transition(trade: Trade, event: TradeEvent): Trade {
       if (t.state === "matched") t.state = "negotiating";
       else bad();
       break;
+    case "REPLACE_ITEMS": {
+      const same = new Set([event.partyA, event.partyB]);
+      if (t.state === "matched" && same.has(t.partyA) && same.has(t.partyB) && event.partyA !== event.partyB && event.itemA && event.itemB) {
+        t.partyA = event.partyA;
+        t.partyB = event.partyB;
+        t.itemA = event.itemA;
+        t.itemB = event.itemB;
+      } else bad();
+      break;
+    }
     case "OFFER":
+      if (!Number.isFinite(event.cash) || Math.abs(event.cash) > MAX_TRADE_CASH)
+        throw new TradeTransitionError(`Cash must be a number up to ${MAX_TRADE_CASH.toLocaleString("en-US")}`);
       if ((t.state === "matched" || t.state === "negotiating") && isParty(event.by)) {
-        t.offer = { by: event.by, cash: event.cash };
+        t.offer = { by: event.by, cash: Math.round(event.cash * 100) / 100 };
         t.state = "negotiating";
       } else bad();
       break;
@@ -107,7 +132,8 @@ export function transition(trade: Trade, event: TradeEvent): Trade {
       else bad();
       break;
     case "LABELS_CREATED":
-      if (t.state === "agreed") t.state = "awaiting-inbound";
+      // After a renegotiation both items are already at the hub: inspect them again.
+      if (t.state === "agreed") t.state = t.received[t.partyA] && t.received[t.partyB] ? "inspecting" : "awaiting-inbound";
       else bad();
       break;
     case "RECEIVED":
@@ -140,6 +166,30 @@ export function transition(trade: Trade, event: TradeEvent): Trade {
       }
       break;
   }
-  t.history = [...trade.history, { state: t.state, event: event.type }];
+  t.history = [...trade.history, { state: t.state, event: event.type, e: event }];
+  return t;
+}
+
+/**
+ * Check a trade a client sent against the stored one and recompute it: the
+ * stored history must be a prefix of the new one, and every new step must
+ * carry its event and be a legal transition. Returns the trade as the server
+ * computes it (never trust the client's own state). Throws TradeTransitionError
+ * when the client is out of date or the steps aren't legal.
+ */
+export function replayTrade(stored: Trade, next: Trade): Trade {
+  if (next.id !== stored.id) throw new TradeTransitionError("Different trade");
+  const old = stored.history;
+  if (next.history.length < old.length) throw new TradeTransitionError("This trade has moved on since you loaded it");
+  for (let i = 0; i < old.length; i++) {
+    if (old[i]!.state !== next.history[i]!.state || old[i]!.event !== next.history[i]!.event)
+      throw new TradeTransitionError("This trade has moved on since you loaded it");
+  }
+  let t = stored;
+  for (const step of next.history.slice(old.length)) {
+    if (!step.e || step.e.type !== step.event) throw new TradeTransitionError("Missing trade event");
+    t = transition(t, step.e);
+    if (t.state !== step.state) throw new TradeTransitionError("Trade step doesn't add up");
+  }
   return t;
 }

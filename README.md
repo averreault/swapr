@@ -61,6 +61,8 @@ everyone shares the same data:
 
 1. Create a Supabase project.
 2. In its SQL editor, run `data/catalog.sql`, then `db/supabase.sql`.
+   (Already set up? Re-run `db/supabase.sql` and `db/supabase-wine.sql`
+   after pulling: they're safe to re-run and add the newer tables and columns.)
    For wine, also run `data/wine/catalog.sql`, then `db/supabase-wine.sql`.
    Run the `catalog.sql` files only once: they drop and recreate the tables.
 3. Copy `apps/web/.env.example` to `apps/web/.env.local` and fill in
@@ -72,6 +74,13 @@ The browser never talks to Supabase directly: it calls the Next.js API
 routes in `apps/web/app/api/*`, which use the service key on the server.
 There is no login yet. Anyone who can open the app can act as any user,
 so don't deploy it publicly with real data.
+
+The server doesn't trust the browser's version of a trade: it re-applies the
+trade's events itself (`replayTrade` in `packages/core/src/trade.ts`) and
+refuses steps that aren't legal or that come from an out-of-date page. A bottle
+in an open trade can't be edited or removed, one promised in an agreed trade
+can't be traded elsewhere, and a completed trade moves each bottle to its new
+owner.
 
 ## Photo checks (Claude vision)
 
@@ -96,8 +105,11 @@ our team: **Team review** (`/review`) lists them with the reasons, the seller's
 note and the scan's findings, and someone approves or rejects. Each bottle on
 My shelf shows **✓ Verified**, **✓ Verified by our team**, **⏳ With our team**
 or **Not verified**. Editing a bottle's size or fill afterwards clears its
-verification. Reviews are saved to Supabase (`bottle_reviews`) when it's set
-up, else in the browser. Set `REVIEW_WEBHOOK_URL` (e.g. a Slack incoming
+verification. A team rejection stands: a later scan can't overturn it,
+only a new review can. Photo checks and reviews are saved to Supabase
+(`photo_checks`, written by the vision route itself, and `bottle_reviews`) when
+it's set up, so the other side of a trade and the hub see the same status;
+else in the browser. Set `REVIEW_WEBHOOK_URL` (e.g. a Slack incoming
 webhook) to get a message for each new one. There's no login yet, so anyone
 can open `/review`.
 
