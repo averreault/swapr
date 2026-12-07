@@ -29,7 +29,51 @@ aimed to fix. Commit hashes are on `main`.
 | 22 | `8e214b2` | Pressure test: trades, verification and server checks | Fixed holes found in a full review. Trades: a mutual like opens the trade, a bottle can't be promised to two trades, completed trades move bottles to their new owners, bottles in a trade are locked, undo and cancel no longer strand likes, a renegotiated dispute no longer gets stuck, cash is capped, and the server replays each trade's events instead of trusting the browser. Verification: wine lots must show every bottle, the label size must be readable, a check can't carry over to another listing or a reused id, a team rejection can't be overturned by a later scan, and checks are saved on the server. Plus input validation, rate limits and crash-proofing for corrupted saved data. |
 | 23 | `6f2c9ba`, `bcaa343` | Ready to host: deploy steps, optional photo-check access code, Vercel build fix | Let the team share a public link for class: the web app now builds on its own (it no longer relies on the repo root for TypeScript or the `@/` import paths), and `VISION_ACCESS_CODE` stops strangers spending the Anthropic key. |
 | 24 | `a12f728` | Verify only when needed, price caps, catalog requests, no inspector tool in Trades | Verified bottles no longer offer a rescan. Asking prices are capped per market, and the field says the limit. Collectors can request a fragrance or wine that isn't in the catalog (a second Team review queue). Trades no longer ask the user to play hub inspector: they show each bottle's inspection status. |
+| 25 | `58e4750` | Merge main back into the work branch | Combined the hosting work (row 23) with rows 19–24 so `main` has both; the only clash was this file. |
 
 Data updates from the team (not app changes): `319f547` data, `eea06b4`
 catalog init, `8eb5ab0` trust scores, `ae4cfb3` full data, `5e6bd29` push
 new data.
+
+## How the changes in rows 19–25 were tested
+
+Every change was checked three ways before it was pushed: TypeScript
+(`npm run typecheck`), the unit tests (`npm test`) and a production build
+(`npm run build`). Each also ran in a real browser (Playwright, against
+`npm run dev`) clicking through the app the way a collector would. The
+results at the last push (`58e4750`): typecheck clean, **74 tests pass**
+(2 skipped: they need a live Supabase), build succeeds.
+
+### Unit tests (`npm test`)
+
+| File | What it covers |
+|---|---|
+| `packages/core/test/verification.test.ts` | A scan verifies only the right bottle (catalog id must match) with at least the amount listed; fill tolerance; the label size must be readable (fragrance) or every bottle counted (wine lots); low-confidence scans go to the team; a check can't be reused for another listing; the reasons shown when a scan can't verify. Hub inspection: scale reading over a full bottle, size mismatch, confidence floor. |
+| `packages/core/test/trade.test.ts` | The trade state machine: every allowed and refused step, cash capped at $100,000 and must be a whole, finite amount, cancel and undo, a renegotiated dispute going back to agreed, replacing items, labels created when both bottles are already at the hub, closed vs committed states, and `replayTrade` refusing a history the browser edited. |
+| `packages/core` valuation (in the tests above) | Price range never below $0, and odd sizes or fill levels don't produce NaN. |
+| `packages/category-fragrance/test/*`, `packages/category-wine/test/*` | Catalog loading, calibration, matching strategy and buy-new links for each market (unchanged, still passing). |
+
+### Browser walk-throughs (Playwright)
+
+| Scenario | What was checked |
+|---|---|
+| Add a bottle by scan | Photos → "is this your bottle?" → amount → details; a verified bottle lands on the shelf as **Verified** with no Verify button. |
+| Scan can't verify | The bottle goes to **Team review** with the photos and the reason; the seller sees **With our team**. |
+| Scan can't run | Only then can the seller enter the bottle by hand, and it goes to the team. |
+| Team approves / rejects | Approve shows **Verified by our team**; reject shows the team's note, and a later passing scan does **not** overturn the rejection. |
+| Price cap | Over $5,000 (fragrance) or $50,000 (wine) shows the limit and won't save; the field states the cap up front. |
+| Catalog request | "Not in our catalog? Request it" from every step of adding; the team marks it **Added** or **Decline**; the collector sees the answer under **Your catalog requests**. |
+| Full trade | Like → mutual like opens the trade → agree cash → labels → both bottles at the hub → inspection status → completed; bottles move to their new owners and stay moved after a reload. |
+| Locks, undo, cancel | A bottle in a trade shows 🔒 and can't be edited, removed or offered in a second trade; undo and cancel free it and don't strand likes. |
+| Server checks (Supabase mode) | The trades API replays events instead of trusting the browser, refuses a bottle already committed elsewhere, and refuses edits to someone else's bottle or review. |
+| Smoke test | Every page in both markets loads, including with deliberately corrupted saved data in the browser. |
+
+### Holes found and fixed during testing
+
+- Completed trades moved bottles on screen but not in saved data, so a
+  reload gave them back. Fixed by working out the moves before saving.
+- A bottle could be promised to two trades at once. Now reserved.
+- A team rejection could be overturned by rescanning. Now the rejection stands.
+- A photo check from one listing could be attached to another. Now tied to its listing.
+- Corrupted saved data crashed pages. Now checked on load and ignored.
+- Old test data lacked a match confidence and failed the new rule. Updated.
