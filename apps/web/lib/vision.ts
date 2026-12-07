@@ -28,7 +28,7 @@ export async function readPhoto(file: File): Promise<Photo> {
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("Couldn't read that photo"))), "image/jpeg", 0.88));
+  const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("Couldn't read that photo"))), "image/jpeg", 0.8));
   const data = await new Promise<string>((res, rej) => {
     const r = new FileReader();
     r.onload = () => res(String(r.result).split(",")[1] ?? "");
@@ -48,12 +48,36 @@ export class PhotoCheckError extends Error {
   }
 }
 
+const CODE_KEY = "swapr:access-code";
+const storedCode = () => {
+  try {
+    return window.localStorage.getItem(CODE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
+
 export async function runPhotoCheck(req: CheckRequest): Promise<PhotoCheck> {
-  const res = await fetch("/api/vision", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...req, category: ui.id, photos: req.photos.map(({ mediaType, data }) => ({ mediaType, data })) }),
-  });
+  const send = (code: string) =>
+    fetch("/api/vision", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-access-code": code },
+      body: JSON.stringify({ ...req, category: ui.id, photos: req.photos.map(({ mediaType, data }) => ({ mediaType, data })) }),
+    });
+  let res = await send(storedCode());
+  if (res.status === 401) {
+    // The server has VISION_ACCESS_CODE set: ask once, remember it in this browser.
+    const code = window.prompt("Photo checks need the access code (ask the team):")?.trim();
+    if (!code) throw new PhotoCheckError("Photo checks need the access code", false);
+    res = await send(code);
+    if (res.ok) {
+      try {
+        window.localStorage.setItem(CODE_KEY, code);
+      } catch {
+        // Storage blocked: they'll be asked again next time.
+      }
+    }
+  }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new PhotoCheckError(json.error ?? `Photo check failed (${res.status})`, res.status === 503);
   return json as PhotoCheck;
