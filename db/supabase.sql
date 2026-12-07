@@ -110,6 +110,19 @@ CREATE TABLE IF NOT EXISTS photo_checks (
 );
 CREATE INDEX IF NOT EXISTS photo_checks_item_idx ON photo_checks(category, item_id, created_at);
 
+-- 4d. Requests for items missing from the catalog (apps/web/app/api/item-requests).
+CREATE TABLE IF NOT EXISTS item_requests (
+  request_id  TEXT PRIMARY KEY,
+  category    TEXT NOT NULL CHECK (category IN ('fragrance','wine')),
+  user_id     INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','added','declined')),
+  data        JSONB NOT NULL,                   -- brand, name, detail, size, note
+  photos      JSONB NOT NULL DEFAULT '[]',      -- base64 JPEGs, scaled down
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  decided_at  TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS item_requests_queue_idx ON item_requests(category, status, created_at);
+
 -- 5. Lock the tables to the server (service role bypasses RLS).
 ALTER TABLE brands     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fragrances ENABLE ROW LEVEL SECURITY;
@@ -119,3 +132,4 @@ ALTER TABLE swipes     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE trades     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE bottle_reviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE photo_checks   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE item_requests  ENABLE ROW LEVEL SECURITY;

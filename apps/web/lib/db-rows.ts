@@ -41,7 +41,7 @@ export function bottleToDb(s: DbSchema, input: Partial<InventoryRow>): DbBottle 
   if (!Number.isInteger(size) || size < 1 || size > s.sizeMax) throw new Error(`${s.size} must be a whole number, 1-${s.sizeMax}`);
   if (!Number.isFinite(fill) || fill < 0 || fill > 100) throw new Error(`${s.fill} must be 0-100`);
   if (rating !== null && !(Number.isInteger(rating) && rating >= 1 && rating <= 5)) throw new Error("user_rating must be 1-5");
-  if (price !== null && !(Number.isFinite(price) && price >= 0 && price <= 1_000_000)) throw new Error("user_valuation must be 0-1,000,000");
+  if (price !== null && !(Number.isFinite(price) && price >= 0 && price <= s.priceMax)) throw new Error(`Your price can be at most $${s.priceMax.toLocaleString("en-US")}`);
   if (!STATUSES.has(String(r.trade_status))) throw new Error("trade_status must be want, open or not_available");
   return {
     ...(r[s.id] ? { [s.id]: toDbId(String(r[s.id])) } : {}),

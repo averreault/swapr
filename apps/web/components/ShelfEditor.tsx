@@ -3,11 +3,13 @@
 import type { Availability, CatalogEntry, OwnedItem, PhotoCheck, ResolvedItem, Valuation } from "@qzips/core";
 import { Fragment, useMemo, useState } from "react";
 import { amountText, itemSubtitle, plugin, ui, words } from "@/lib/category";
+import { DB_SCHEMA } from "@/lib/db-schema";
 import { entries } from "@/lib/engine";
 import { useStore, type BottleInput } from "@/lib/store";
 import { bottleStatus, useReviews, verifyItem, type BottleStatus } from "@/lib/reviews";
 import { runPhotoCheck, shrinkForReview, useListingChecks, type Photo, type PhotoCheckError } from "@/lib/vision";
 import { CheckReport, PhotoPicker } from "./PhotoCheck";
+import { ItemRequestForm, MyItemRequests } from "./ItemRequest";
 import { VerdictBox, VerifyPill } from "./Verification";
 
 const STATUS: { value: Availability; label: string }[] = [
@@ -39,6 +41,9 @@ function Stars({ value, onChange, label }: { value: number | undefined; onChange
 }
 
 const { amount } = ui;
+/** Highest asking price a seller can set. */
+const PRICE_MAX = DB_SCHEMA[ui.id].priceMax;
+const PRICE_MAX_TEXT = `$${PRICE_MAX.toLocaleString("en-US")}`;
 
 /** Send a listing the scan couldn't verify (or couldn't scan) to our team. */
 async function sendToTeam(
@@ -87,17 +92,24 @@ export function ShelfEditor({ items, vals }: { items: ResolvedItem[]; vals: Valu
             <tr><th>{plugin.viz.itemNoun}</th><th>{amount.fillLabel.replace(/ \(%\)$/, "")}</th><th>Your rating</th><th>Estimated value</th><th>Your price</th><th>Trade status</th><th /></tr>
           </thead>
           <tbody>
-            {items.map((r, i) =>
-              editing === r.item.id ? (
+            {items.map((r, i) => {
+              const status = bottleStatus(r.item, checks[r.item.id], reviews);
+              // Only bottles that still need it can be verified: not verified ones, or ones the team turned down.
+              const canVerify = status.kind === "unverified" || status.kind === "rejected";
+              return editing === r.item.id ? (
                 <EditRow key={r.item.id} r={r} onDone={() => setEditing(null)} />
               ) : (
                 <Fragment key={r.item.id}>
                 <tr>
                   <td>
                     <b>{r.entry.name}</b><div className="subtle">{r.entry.brand} · {itemSubtitle(r.entry.meta)}</div>
-                    <button className="link-btn" onClick={() => setChecking(checking === r.item.id ? null : r.item.id)} aria-label={`Verification for ${r.entry.name}`}>
-                      <VerifyPill status={bottleStatus(r.item, checks[r.item.id], reviews)} />
-                    </button>
+                    {canVerify ? (
+                      <button className="link-btn" onClick={() => setChecking(checking === r.item.id ? null : r.item.id)} aria-label={`Verify ${r.entry.name}`}>
+                        <VerifyPill status={status} />
+                      </button>
+                    ) : (
+                      <div><VerifyPill status={status} /></div>
+                    )}
                   </td>
                   <td className="tabular">{amountText(r.item)}</td>
                   <td><Stars value={r.item.rating} label={`Your rating for ${r.entry.name}`} onChange={(rating) => tell(updateBottle(r.item.id, { rating }))} /></td>
@@ -119,9 +131,11 @@ export function ShelfEditor({ items, vals }: { items: ResolvedItem[]; vals: Valu
                     ) : (
                       <><button className="btn btn-sm" onClick={() => setEditing(r.item.id)}>Edit</button>{" "}</>
                     )}
-                    <button className="btn btn-sm" onClick={() => setChecking(checking === r.item.id ? null : r.item.id)} aria-expanded={checking === r.item.id}>
-                      📷 {checks[r.item.id] ? "Recheck" : "Verify"}
-                    </button>{" "}
+                    {canVerify && (
+                      <><button className="btn btn-sm" onClick={() => setChecking(checking === r.item.id ? null : r.item.id)} aria-expanded={checking === r.item.id}>
+                        📷 Verify
+                      </button>{" "}</>
+                    )}
                     <button
                       className="btn btn-sm btn-danger"
                       aria-label={`Remove ${r.entry.name}`}
@@ -133,21 +147,22 @@ export function ShelfEditor({ items, vals }: { items: ResolvedItem[]; vals: Valu
                     </button>
                   </td>
                 </tr>
-                {checking === r.item.id && (
+                {checking === r.item.id && canVerify && (
                   <tr className="check-row">
                     <td colSpan={7}>
-                      <ListingCheck r={r} existing={checks[r.item.id]} status={bottleStatus(r.item, checks[r.item.id], reviews)} onDone={(c) => save(r.item.id, c)} onClose={() => setChecking(null)} />
+                      <ListingCheck r={r} existing={checks[r.item.id]} status={status} onDone={(c) => save(r.item.id, c)} onClose={() => setChecking(null)} />
                     </td>
                   </tr>
                 )}
                 </Fragment>
-              ),
-            )}
+              );
+            })}
           </tbody>
         </table>
       </div>
       {/* A new viewer starts a fresh scan (the bottle is added to whoever is viewing). */}
       <AddBottle key={viewerId} onChecked={save} />
+      <MyItemRequests />
     </section>
   );
 }
@@ -290,7 +305,7 @@ function EditRow({ r, onDone }: { r: ResolvedItem; onDone: () => void }) {
       <td className="subtle">{err ?? "Value updates when you save"}</td>
       <td>
         <label className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
-          $<input className="input input-sm" inputMode="decimal" value={price} placeholder="none" onChange={(e) => setPrice(e.target.value)} aria-label="Your price" />
+          $<input className="input input-sm" inputMode="decimal" value={price} placeholder="none" onChange={(e) => setPrice(e.target.value)} aria-label={`Your price, up to ${PRICE_MAX_TEXT}`} title={`Up to ${PRICE_MAX_TEXT}`} />
         </label>
       </td>
       <td />
@@ -309,11 +324,12 @@ function validate(size: string, fill: string, price: string): string | null {
   // Whole numbers only: ml and bottles are saved as integers.
   if (!/^\d+$/.test(size.trim()) || !Number.isInteger(s) || s < 1 || s > amount.sizeMax) return `${sizeName} must be a whole number, 1–${amount.sizeMax}`;
   if (!/^\d+$/.test(fill.trim()) || f < 0 || f > 100) return `${fillName} must be a whole number, 0–100`;
-  if (price.trim() !== "" && (!/^\d+(\.\d{1,2})?$/.test(price.trim()) || !Number.isFinite(p) || p < 0 || p > 1_000_000)) return "Price must be an amount like 120 or 120.50";
+  if (price.trim() !== "" && (!/^\d+(\.\d{1,2})?$/.test(price.trim()) || !Number.isFinite(p) || p < 0)) return "Price must be an amount like 120 or 120.50";
+  if (price.trim() !== "" && p > PRICE_MAX) return `Your price can be at most ${PRICE_MAX_TEXT} per ${ui.id === "wine" ? "lot" : plugin.viz.itemNoun}`;
   return null;
 }
 
-type AddStep = "closed" | "photos" | "identify" | "amount" | "details";
+type AddStep = "closed" | "photos" | "identify" | "amount" | "details" | "request";
 
 /**
  * Add a bottle. Always from a scan (photos -> "is this your bottle?" -> "is
@@ -326,6 +342,16 @@ function AddBottle({ onChecked }: { onChecked: (itemId: string, c: PhotoCheck) =
   const { submit: submitReview } = useReviews();
   const [scanFailed, setScanFailed] = useState(false);
   const [note, setNote] = useState("");
+  /** Where "Not in our catalog?" was opened from, to go back to on Cancel. */
+  const [requestFrom, setRequestFrom] = useState<AddStep>("closed");
+  const openRequest = () => {
+    setRequestFrom(step);
+    setError(null);
+    setStep("request");
+  };
+  const notListed = (
+    <button className="link-btn" onClick={openRequest}>Not in our catalog? Request it</button>
+  );
   const sorted = useMemo(() => [...entries].sort((a, b) => a.brand.localeCompare(b.brand) || a.name.localeCompare(b.name)), []);
   const [step, setStep] = useState<AddStep>("closed");
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -431,6 +457,19 @@ function AddBottle({ onChecked }: { onChecked: (itemId: string, c: PhotoCheck) =
       <div className="row" style={{ marginTop: 12 }}>
         <button className="btn btn-primary" onClick={() => setStep("photos")}>📷 Scan a {plugin.viz.itemNoun} to add it</button>
         <span className="subtle">Every {plugin.viz.itemNoun} is added from a scan, so we can verify it.</span>
+        {notListed}
+      </div>
+    );
+
+  if (step === "request")
+    return (
+      <div className="scan-add">
+        <ItemRequestForm
+          photos={photos}
+          labelText={check?.labelText || undefined}
+          onDone={reset}
+          onCancel={() => (requestFrom === "closed" ? reset() : setStep(requestFrom))}
+        />
       </div>
     );
 
@@ -461,7 +500,8 @@ function AddBottle({ onChecked }: { onChecked: (itemId: string, c: PhotoCheck) =
           {scanFailed && photos.length > 0 && !scanning && (
             <div className="banner">
               The scan couldn't check these photos. You can fill in the details yourself and we'll send the photos to our team to verify by hand.{" "}
-              <button className="btn btn-sm" onClick={() => { setError(null); setCheck(null); setPicking(true); setAdjusting(true); setSize(sizeFor(catalogId, null)); setFill("100"); setStep("details"); }}>Enter it myself, send to our team</button>
+              <button className="btn btn-sm" onClick={() => { setError(null); setCheck(null); setPicking(true); setAdjusting(true); setSize(sizeFor(catalogId, null)); setFill("100"); setStep("details"); }}>Enter it myself, send to our team</button>{" "}
+              {notListed}
             </div>
           )}
         </div>
@@ -498,6 +538,7 @@ function AddBottle({ onChecked }: { onChecked: (itemId: string, c: PhotoCheck) =
               <div className="row">
                 <button className="btn btn-primary" onClick={() => { setPicking(false); setStep("amount"); }}>Use this one</button>
                 <button className="btn" onClick={() => setStep("photos")}>Retake photos</button>
+                {notListed}
               </div>
             </>
           )}
@@ -548,12 +589,16 @@ function AddBottle({ onChecked }: { onChecked: (itemId: string, c: PhotoCheck) =
                   <select value={catalogId} onChange={(e) => setCatalogId(e.target.value)}>
                     {sorted.map((e) => <option key={e.id} value={e.id}>{e.brand} — {e.name}</option>)}
                   </select>
+                  {notListed}
                 </label>
                 <label className="field">{amount.sizeLabel}<input inputMode="numeric" value={size} onChange={(e) => setSize(e.target.value)} /></label>
                 <label className="field">{amount.fillLabel}<input inputMode="numeric" value={fill} onChange={(e) => setFill(e.target.value)} /></label>
               </>
             )}
-            <label className="field">Your price ($, optional)<input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+            <label className="field">
+              Your price ($, optional, up to {PRICE_MAX_TEXT})
+              <input inputMode="decimal" value={price} placeholder={`max ${PRICE_MAX_TEXT}`} onChange={(e) => setPrice(e.target.value)} />
+            </label>
             <label className="field">
               Trade status
               <select value={availability} onChange={(e) => setAvailability(e.target.value as Availability)}>

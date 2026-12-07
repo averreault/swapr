@@ -19,6 +19,8 @@ export interface VerifyConfig {
   sizeCheck: "label" | "count";
   /** What the fill number is called in plain words. */
   fillWord: string;
+  /** Labels for "request a new item" when it isn't in the catalog. */
+  request: { brand: string; name: string; detail: string; detailHint: string };
   /** Photo tips shown before someone takes the photos. */
   photoTips: string[];
   /**
@@ -43,6 +45,7 @@ export const VERIFY_CONFIG: Record<CategoryId, VerifyConfig> = {
     fillMeaning: "share of the bottle's capacity still filled with liquid (1 = full)",
     sizeUnit: "ml",
     sizeCheck: "label",
+    request: { brand: "Brand", name: "Fragrance name", detail: "Concentration", detailHint: "e.g. EDP, EDT, Parfum" },
     fillWord: "fill",
     photoTips: [
       "Front of the bottle, straight on, label readable",
@@ -62,6 +65,7 @@ export const VERIFY_CONFIG: Record<CategoryId, VerifyConfig> = {
     fillMeaning: "condition of the bottle for its age (1 = pristine)",
     sizeUnit: "bottles in the photos",
     sizeCheck: "count",
+    request: { brand: "Producer", name: "Wine", detail: "Vintage", detailHint: "e.g. 2016" },
     fillWord: "condition",
     photoTips: [
       "Front label, straight on, vintage readable",

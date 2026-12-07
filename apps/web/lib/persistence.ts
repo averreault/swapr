@@ -126,7 +126,7 @@ export function browserBackend(seedRows: readonly InventoryRow[]): Backend {
     },
     async reset() {
       try {
-        for (const k of [LOCAL_KEYS.state, LOCAL_KEYS.checks, LOCAL_KEYS.reviews]) window.localStorage.removeItem(k);
+        for (const k of [LOCAL_KEYS.state, LOCAL_KEYS.checks, LOCAL_KEYS.reviews, LOCAL_KEYS.requests]) window.localStorage.removeItem(k);
       } catch {
         // ignore
       }

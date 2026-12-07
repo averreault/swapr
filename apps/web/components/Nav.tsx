@@ -6,6 +6,7 @@ import { words } from "@/lib/category";
 import { users } from "@/lib/engine";
 import { CategorySwitcher } from "./CategorySwitcher";
 import { useStore } from "@/lib/store";
+import { useItemRequests } from "@/lib/item-requests";
 import { useReviews } from "@/lib/reviews";
 
 const LINKS = [
@@ -21,7 +22,7 @@ export function Nav() {
   const path = usePathname();
   const { viewerId, setViewerId, matches, incomingLikes, saveError, notice } = useStore();
   const likeCount = incomingLikes.length;
-  const reviewCount = useReviews().reviews.filter((r) => r.status === "pending").length;
+  const reviewCount = useReviews().reviews.filter((r) => r.status === "pending").length + useItemRequests().requests.filter((r) => r.status === "pending").length;
   // Trades waiting on this user: theirs, and not finished or dead.
   const activeTrades = matches.filter(
     (m) =>

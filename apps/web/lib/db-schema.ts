@@ -16,6 +16,8 @@ export interface DbSchema {
   sizeMax: number;
   /** Whole-number sizes only (bottles in a lot). */
   integerSize: boolean;
+  /** Highest asking price a seller can set, in dollars. */
+  priceMax: number;
   swipes: string;
   trades: string;
 }
@@ -23,11 +25,11 @@ export interface DbSchema {
 export const DB_SCHEMA: Record<CategoryId, DbSchema> = {
   fragrance: {
     inventory: "collection", id: "bottle_id", item: "fragrance_id", size: "bottle_size", fill: "fill_level",
-    sizeMax: 1000, integerSize: false, swipes: "swipes", trades: "trades",
+    sizeMax: 1000, integerSize: false, priceMax: 5_000, swipes: "swipes", trades: "trades",
   },
   wine: {
     inventory: "cellar", id: "cellar_id", item: "wine_id", size: "quantity", fill: "condition",
-    sizeMax: 120, integerSize: true, swipes: "wine_swipes", trades: "wine_trades",
+    sizeMax: 120, integerSize: true, priceMax: 50_000, swipes: "wine_swipes", trades: "wine_trades",
   },
 };
 

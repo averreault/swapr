@@ -11,5 +11,6 @@ export const LOCAL_KEYS = {
   state: key("v1"),
   checks: key("checks"),
   reviews: key("reviews"),
+  requests: key("requests"),
   prefs: key("prefs"),
 } as const;
