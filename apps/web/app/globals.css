@@ -732,3 +732,12 @@ h3 .info-btn { vertical-align: 2px; }
 .hub-verdict.warn { border-left-color: var(--warn); }
 .hub-verdict.bad { border-left-color: var(--bad); }
 .hub-verdict ul { margin: 6px 0 10px; padding-left: 18px; font-size: 13px; }
+
+/* Team verification queue */
+.review-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .review-grid { grid-template-columns: 1fr; } }
+.review-photo { padding: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface-2); cursor: zoom-in; width: 120px; height: 120px; }
+.review-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.review-photo.zoomed { width: 100%; height: auto; cursor: zoom-out; order: -1; }
+.review-photo.zoomed img { object-fit: contain; max-height: 560px; }
+textarea.input { resize: vertical; font-size: 13px; }

@@ -5,8 +5,10 @@ import { useState } from "react";
 import { amountText, plugin, ui, words } from "@/lib/category";
 import { userName } from "@/lib/engine";
 import { VERIFY_CONFIG } from "@/lib/verify-config";
+import { bottleStatus, useReviews } from "@/lib/reviews";
 import { runPhotoCheck, useListingChecks, type Photo } from "@/lib/vision";
 import { CheckPill, CheckReport, PhotoPicker } from "./PhotoCheck";
+import { VerifyPill } from "./Verification";
 
 const cfg = VERIFY_CONFIG[ui.id];
 
@@ -23,6 +25,8 @@ const REC_COPY = {
 export function HubInspection({ ownerId, item, entry, onDecide }: { ownerId: string; item: OwnedItem; entry: CatalogEntry; onDecide: (passed: boolean) => void }) {
   const { checks } = useListingChecks();
   const listing = checks[item.id];
+  const { reviews } = useReviews();
+  const status = bottleStatus(item, listing, reviews);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [hub, setHub] = useState<PhotoCheck | null>(null);
   const [busy, setBusy] = useState(false);
@@ -54,7 +58,10 @@ export function HubInspection({ ownerId, item, entry, onDecide }: { ownerId: str
           <h4 style={{ margin: 0 }}>{entry.brand} — {entry.name}</h4>
           <div className="subtle">Listed as {amountText(item)}</div>
         </div>
-        {listing ? <span className="subtle">Seller's pre-check: <CheckPill check={listing} /></span> : <span className="subtle">No seller pre-check</span>}
+        <span className="subtle" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+          <span>Listing: <VerifyPill status={status} /></span>
+          {listing ? <span>Seller's pre-check: <CheckPill check={listing} /></span> : <span>No seller pre-check</span>}
+        </span>
       </div>
 
       <div className="hub-grid">

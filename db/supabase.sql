@@ -77,6 +77,22 @@ FROM decided d
 LEFT JOIN trades t ON t.proposal_key = d.proposal_key
 GROUP BY d.mode;
 
+-- 4b. Team review queue: listings a seller's photo scan couldn't verify on
+-- its own (apps/web/app/api/reviews). Shared by both categories. item_id is a
+-- collection.bottle_id or a cellar.cellar_id, so it has no foreign key.
+CREATE TABLE IF NOT EXISTS bottle_reviews (
+  review_id   TEXT PRIMARY KEY,
+  category    TEXT NOT NULL CHECK (category IN ('fragrance','wine')),
+  item_id     TEXT NOT NULL,
+  owner_id    INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
+  status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+  data        JSONB NOT NULL,                   -- listing, reasons, photo check, notes
+  photos      JSONB NOT NULL DEFAULT '[]',      -- base64 JPEGs, scaled down
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  decided_at  TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS bottle_reviews_queue_idx ON bottle_reviews(category, status, created_at);
+
 -- 5. Lock the tables to the server (service role bypasses RLS).
 ALTER TABLE brands     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE fragrances ENABLE ROW LEVEL SECURITY;
@@ -84,3 +100,4 @@ ALTER TABLE users      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE collection ENABLE ROW LEVEL SECURITY;
 ALTER TABLE swipes     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE trades     ENABLE ROW LEVEL SECURITY;
+ALTER TABLE bottle_reviews ENABLE ROW LEVEL SECURITY;

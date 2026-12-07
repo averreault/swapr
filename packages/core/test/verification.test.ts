@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assessInspection, fillFromWeight, type PhotoCheck, type ValuationParams } from "../src";
+import { assessInspection, fillFromWeight, verifyListing, type PhotoCheck, type ValuationParams } from "../src";
 
 const params: ValuationParams = { unit: "ml", noCompDiscount: 0.3, fillUncertainty: 0.05, minMargin: 0.1, ownerPriceWeight: 0.2, sizeElasticity: 0 };
 const photo = (over: Partial<PhotoCheck> = {}): PhotoCheck => ({
@@ -45,5 +45,53 @@ describe("assessInspection", () => {
     expect(assessInspection(0.8, { photo: photo({ flags: [{ issue: "Cap looks loose", severity: "warning" }] }), scaleFill: 0.8 }, params).recommendation).toBe("look-closer");
     expect(assessInspection(0.8, { photo: photo({ authenticity: "cannot-tell" }), scaleFill: 0.8 }, params).recommendation).toBe("look-closer");
     expect(assessInspection(0.8, { scaleFill: 0.8 }, params).recommendation).toBe("look-closer");
+  });
+});
+
+describe("verifyListing", () => {
+  const listing = { catalogId: "12", size: 100, fill: 0.8 };
+  const scan = (over: Partial<PhotoCheck> = {}) => photo({ mode: "identify", catalogId: "12", matchConfidence: 0.95, sizeEstimate: 100, fillEstimate: 0.8, ...over });
+  const opts = { checkSize: true };
+
+  it("verifies the right item with the listed amount", () => {
+    const v = verifyListing(listing, scan(), params, opts);
+    expect(v.verdict).toBe("verified");
+    expect(v.reasons).toEqual([]);
+  });
+  it("verifies an inspect check of the listed item", () => {
+    expect(verifyListing(listing, scan({ mode: "inspect", catalogId: undefined }), params, opts).verdict).toBe("verified");
+  });
+  it("sends it for review without a check", () => {
+    expect(verifyListing(listing, undefined, params).verdict).toBe("needs-review");
+  });
+  it("sends it for review when the scan matched another item or none", () => {
+    expect(verifyListing(listing, scan({ catalogId: "13" }), params, opts).itemOk).toBe(false);
+    expect(verifyListing(listing, scan({ catalogId: undefined }), params, opts).itemOk).toBe(false);
+  });
+  it("sends it for review when the match is unsure", () => {
+    expect(verifyListing(listing, scan({ matchConfidence: 0.6 }), params, opts).verdict).toBe("needs-review");
+  });
+  it("sends it for review on any warning, concern or unclear authenticity", () => {
+    expect(verifyListing(listing, scan({ flags: [{ issue: "Cap looks replaced", severity: "warning" }] }), params, opts).verdict).toBe("needs-review");
+    expect(verifyListing(listing, scan({ authenticity: "concerns" }), params, opts).verdict).toBe("needs-review");
+    expect(verifyListing(listing, scan({ authenticity: "cannot-tell" }), params, opts).verdict).toBe("needs-review");
+  });
+  it("sends it for review when less is left than listed", () => {
+    const v = verifyListing(listing, scan({ fillEstimate: 0.6 }), params, opts);
+    expect(v.amountOk).toBe(false);
+    expect(v.reasons[0]).toMatch(/60%.*80%/);
+  });
+  it("allows the photo tolerance, and only notes when more is left", () => {
+    expect(verifyListing(listing, scan({ fillEstimate: 0.72 }), params, opts).verdict).toBe("verified");
+    const more = verifyListing(listing, scan({ fillEstimate: 1 }), params, opts);
+    expect(more.verdict).toBe("verified");
+    expect(more.notes).toHaveLength(1);
+  });
+  it("checks the label size only when asked", () => {
+    expect(verifyListing(listing, scan({ sizeEstimate: 50 }), params, opts).amountOk).toBe(false);
+    expect(verifyListing(listing, scan({ sizeEstimate: 50 }), params).amountOk).toBe(true);
+  });
+  it("needs a fill reading", () => {
+    expect(verifyListing(listing, scan({ fillEstimate: undefined }), params, opts).verdict).toBe("needs-review");
   });
 });

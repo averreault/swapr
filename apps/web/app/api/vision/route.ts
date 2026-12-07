@@ -101,10 +101,11 @@ function taskText(category: CategoryId, body: z.infer<typeof Body>, entry: Catal
   ].join("\n\n");
 }
 
-const toCheck = (f: z.infer<typeof Finding>, catalog: Map<string, CatalogEntry>): PhotoCheck => {
+const toCheck = (f: z.infer<typeof Finding>, catalog: Map<string, CatalogEntry>, mode: PhotoCheck["mode"]): PhotoCheck => {
   const clamp = (x: number | null) => (x == null || !Number.isFinite(x) ? undefined : Math.max(0, Math.min(1, x)));
   return {
-    catalogId: f.match_id && catalog.has(f.match_id) ? f.match_id : undefined,
+    mode,
+    catalogId: mode === "identify" && f.match_id && catalog.has(f.match_id) ? f.match_id : undefined,
     matchConfidence: clamp(f.match_confidence),
     labelText: f.label_text,
     batchCode: f.batch_code ?? undefined,
@@ -153,7 +154,7 @@ export async function POST(req: NextRequest) {
     });
     if (msg.stop_reason === "refusal") return NextResponse.json({ error: "The photo check declined these photos. Check by hand." }, { status: 422 });
     if (!msg.parsed_output) return NextResponse.json({ error: "The photo check didn't return a usable answer. Try again." }, { status: 502 });
-    return NextResponse.json(toCheck(msg.parsed_output, catalog));
+    return NextResponse.json(toCheck(msg.parsed_output, catalog, body.mode));
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) return NextResponse.json({ error: "The server's Anthropic API key was rejected" }, { status: 503 });
     if (e instanceof Anthropic.RateLimitError) return NextResponse.json({ error: "Too many photo checks right now. Try again in a minute." }, { status: 429 });

@@ -12,6 +12,13 @@ export interface VerifyConfig {
   fillMeaning: string;
   /** Unit of `size`, for the prompt. */
   sizeUnit: string;
+  /**
+   * The label shows the item's whole size (a 100 ml bottle), so a scan can
+   * check the listed size. A lot of wine bottles may not all be in the photos.
+   */
+  sizeFromPhotos: boolean;
+  /** What the fill number is called in plain words. */
+  fillWord: string;
   /** Photo tips shown before someone takes the photos. */
   photoTips: string[];
   /**
@@ -35,6 +42,8 @@ export const VERIFY_CONFIG: Record<CategoryId, VerifyConfig> = {
     ].join(" "),
     fillMeaning: "share of the bottle's capacity still filled with liquid (1 = full)",
     sizeUnit: "ml",
+    sizeFromPhotos: true,
+    fillWord: "fill",
     photoTips: [
       "Front of the bottle, straight on, label readable",
       "The base or box with the batch code",
@@ -52,6 +61,8 @@ export const VERIFY_CONFIG: Record<CategoryId, VerifyConfig> = {
     ].join(" "),
     fillMeaning: "condition of the bottle for its age (1 = pristine)",
     sizeUnit: "bottles in the photos",
+    sizeFromPhotos: false,
+    fillWord: "condition",
     photoTips: [
       "Front label, straight on, vintage readable",
       "The capsule and top of the cork",

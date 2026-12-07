@@ -84,3 +84,19 @@ export function useListingChecks() {
   }, []);
   return { checks, save };
 }
+
+/** Longest side of photos sent to the team review queue (kept small to store). */
+const REVIEW_SIDE = 900;
+
+/** A smaller JPEG copy of a photo for the review queue, as base64. */
+export async function shrinkForReview(photo: Photo): Promise<string> {
+  const img = new Image();
+  img.src = `data:${photo.mediaType};base64,${photo.data}`;
+  await img.decode();
+  const scale = Math.min(1, REVIEW_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(img.naturalWidth * scale);
+  canvas.height = Math.round(img.naturalHeight * scale);
+  canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.8).split(",")[1] ?? "";
+}

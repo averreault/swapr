@@ -6,6 +6,7 @@ import { words } from "@/lib/category";
 import { users } from "@/lib/engine";
 import { CategorySwitcher } from "./CategorySwitcher";
 import { useStore } from "@/lib/store";
+import { useReviews } from "@/lib/reviews";
 
 const LINKS = [
   { href: "/", label: "Discover" },
@@ -13,12 +14,14 @@ const LINKS = [
   { href: "/collection", label: `My ${words.shelf}` },
   { href: "/compare", label: "Compare" },
   { href: "/trades", label: "Trades" },
+  { href: "/review", label: "Team review" },
 ];
 
 export function Nav() {
   const path = usePathname();
   const { viewerId, setViewerId, matches, incomingLikes, saveError, notice } = useStore();
   const likeCount = incomingLikes.length;
+  const reviewCount = useReviews().reviews.filter((r) => r.status === "pending").length;
   // Trades waiting on this user: theirs, and not finished or dead.
   const activeTrades = matches.filter(
     (m) =>
@@ -35,6 +38,7 @@ export function Nav() {
             {l.label}
             {l.href === "/trades" && activeTrades > 0 && <span className="count">{activeTrades}</span>}
             {l.href === "/likes" && likeCount > 0 && <span className="count count-likes">{likeCount}</span>}
+            {l.href === "/review" && reviewCount > 0 && <span className="count">{reviewCount}</span>}
           </Link>
         ))}
       </nav>
