@@ -23,8 +23,8 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { VERIFY_CONFIG } from "@/lib/verify-config";
 
 export const runtime = "nodejs";
-// Thinking about several photos can take a while.
-export const maxDuration = 120;
+// Fits the free hosting plan's limit (a check usually takes 15–40 s).
+export const maxDuration = 60;
 
 const MEDIA = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 const MAX_PHOTOS = 4;
@@ -137,6 +137,11 @@ export async function POST(req: NextRequest) {
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json({ error: "Photo checks aren't set up on this server (no ANTHROPIC_API_KEY)", configured: false }, { status: 503 });
   }
+  // Optional shared code, so a public demo link doesn't spend the key for anyone.
+  const code = process.env.VISION_ACCESS_CODE;
+  if (code && req.headers.get("x-access-code") !== code) {
+    return NextResponse.json({ error: "Photo checks need the access code", needsCode: true }, { status: 401 });
+  }
   let raw: unknown;
   try {
     raw = await readJson(req, MAX_BODY);
@@ -166,7 +171,7 @@ export async function POST(req: NextRequest) {
       // If a safety classifier declines, the API retries on a fallback model.
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      output_config: { effort: "high", format: betaZodOutputFormat(Finding) },
+      output_config: { effort: "medium", format: betaZodOutputFormat(Finding) },
       system: SYSTEM(category),
       messages: [
         {

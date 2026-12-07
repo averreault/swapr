@@ -53,6 +53,24 @@ npm run typecheck
 Use **Viewing as** in the top bar to switch between the users in
 `data/users.csv`.
 
+## Put it online (a link for class)
+
+The app is a standard Next.js app, so Vercel's free plan hosts it with no
+code changes:
+
+1. Sign in at vercel.com with the GitHub account that owns this repo.
+2. **Add New → Project**, import `swapr`.
+3. Set **Root Directory** to `apps/web` (leave the other build settings as detected).
+4. Optional, under **Environment Variables**:
+   - `ANTHROPIC_API_KEY` turns on photo checks. Also set
+     `VISION_ACCESS_CODE` to any word, so only people you give it to can
+     spend the key. Set a monthly spend limit in the Anthropic Console too.
+   - Leave the Supabase variables unset for class: each visitor then gets
+     their own copy of the demo in their browser. With Supabase set, everyone
+     shares one database and, with no login, anyone can change anything.
+5. **Deploy**. The link is `https://<project-name>.vercel.app`. Every push to
+   `main` redeploys it.
+
 ## Saving data (Supabase)
 
 With no setup, the app saves bottle edits, swipes and trades in your browser
