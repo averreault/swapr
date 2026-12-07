@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmButton } from "./ConfirmButton";
 import { MAX_TRADE_CASH, RECOMMENDATION_MODES, type SuccessFunnel, type TradeEvent, type TradeProposal, type TradeState } from "@qzips/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -97,14 +98,13 @@ function SuccessCard() {
           {resetLocal && (
             <>
               {" · "}
-              <button
+              <ConfirmButton
                 className="btn btn-sm"
-                onClick={() => {
-                  if (window.confirm("Clear all swipes, trades and shelf edits saved in this browser?")) resetLocal();
-                }}
-              >
-                Reset demo data
-              </button>
+                label="Reset demo data"
+                question="Clear all swipes, trades and shelf edits saved in this browser?"
+                confirmLabel="Clear"
+                onConfirm={resetLocal}
+              />
             </>
           )}
         </span>
@@ -333,7 +333,7 @@ function TradeRow({ m }: { m: MatchRecord }) {
             {trade.state === "negotiating" ? (
               <button className="btn btn-danger" onClick={() => fire({ type: "DECLINE", by: viewerId })}>Decline</button>
             ) : (
-              <button className="btn btn-danger" onClick={() => window.confirm(`Cancel this trade with ${otherName}?`) && setError(cancelTrade(trade.id))}>Cancel trade</button>
+              <ConfirmButton className="btn btn-danger" label="Cancel trade" question={`Cancel this trade with ${otherName}?`} confirmLabel="Cancel it" onConfirm={() => setError(cancelTrade(trade.id))} />
             )}
           </div>
         </div>
@@ -342,7 +342,7 @@ function TradeRow({ m }: { m: MatchRecord }) {
       {trade.state === "agreed" && (
         <div className="row" style={{ marginTop: 12 }}>
           <span className="muted">Agreed: {describe(offerCash ?? 0)}. Both {plugin.viz.itemNounPlural} are now promised to this trade until it ends.</span>
-          <button className="btn btn-danger btn-sm" onClick={() => window.confirm(`Cancel this trade with ${otherName}? Nothing has shipped yet.`) && setError(cancelTrade(trade.id))}>Cancel trade</button>
+          <ConfirmButton className="btn btn-danger btn-sm" label="Cancel trade" question={`Cancel this trade with ${otherName}? Nothing has shipped yet.`} confirmLabel="Cancel it" onConfirm={() => setError(cancelTrade(trade.id))} />
         </div>
       )}
       {trade.state === "completed" && (

@@ -77,3 +77,9 @@ results at the last push (`58e4750`): typecheck clean, **74 tests pass**
 - A photo check from one listing could be attached to another. Now tied to its listing.
 - Corrupted saved data crashed pages. Now checked on load and ignored.
 - Old test data lacked a match confidence and failed the new rule. Updated.
+
+## Artifact build (row 26)
+
+| # | Commit | Change | What it aimed to fix |
+|---|---|---|---|
+| 26 | *(this change)* | The app as a claude.ai artifact (`apps/web/artifact`) | Gave the team a link to share without hosting. `node apps/web/artifact/build.mjs` bundles the same screens into one page with hash routes (`#trades`). Data is saved in each viewer's browser, and the photo scan asks Claude from the page using the viewer's own Claude account, with the same prompt as the server (now shared in `lib/vision-prompt.ts`). If the scan can't run, the app's manual entry takes over. Remove, Cancel trade and Reset demo data now ask "are you sure?" on the page itself, because the artifact viewer blocks browser pop-ups. Tested in a browser: every page, switching markets, adding a bottle by hand when the scan can't run, removing a bottle, and reloading on a hash route. |

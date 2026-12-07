@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmButton } from "./ConfirmButton";
 import type { Availability, CatalogEntry, OwnedItem, PhotoCheck, ResolvedItem, Valuation } from "@qzips/core";
 import { Fragment, useMemo, useState } from "react";
 import { amountText, itemSubtitle, plugin, ui, words } from "@/lib/category";
@@ -136,15 +137,14 @@ export function ShelfEditor({ items, vals }: { items: ResolvedItem[]; vals: Valu
                         📷 Verify
                       </button>{" "}</>
                     )}
-                    <button
+                    <ConfirmButton
                       className="btn btn-sm btn-danger"
-                      aria-label={`Remove ${r.entry.name}`}
-                      onClick={() => {
-                        if (window.confirm(`Remove ${r.entry.name} from your ${words.shelf}?`)) tell(removeBottle(r.item.id));
-                      }}
-                    >
-                      ✕
-                    </button>
+                      ariaLabel={`Remove ${r.entry.name}`}
+                      label="✕"
+                      question={`Remove ${r.entry.name}?`}
+                      confirmLabel="Remove"
+                      onConfirm={() => tell(removeBottle(r.item.id))}
+                    />
                   </td>
                 </tr>
                 {checking === r.item.id && canVerify && (

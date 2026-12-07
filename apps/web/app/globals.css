@@ -742,3 +742,4 @@ h3 .info-btn { vertical-align: 2px; }
 .review-photo.zoomed img { object-fit: contain; max-height: 560px; }
 textarea.input { resize: vertical; font-size: 13px; }
 .request-list { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 6px; font-size: 13px; }
+.confirm-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
