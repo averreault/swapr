@@ -289,9 +289,10 @@ function validate(size: string, fill: string, price: string): string | null {
 type AddStep = "closed" | "photos" | "identify" | "amount" | "details";
 
 /**
- * Add a bottle. Scan it (photos -> "is this your bottle?" -> "is this how much
- * is left?" -> details) or pick it from the catalog by hand. The scan's photo
- * check is kept as the bottle's listing pre-check.
+ * Add a bottle. Always from a scan (photos -> "is this your bottle?" -> "is
+ * this how much is left?" -> details), so it can be verified. Only when the
+ * scan can't run does the seller enter it themselves, and then the photos go
+ * to our team. The scan's photo check is kept as the bottle's listing pre-check.
  */
 function AddBottle({ onChecked }: { onChecked: (itemId: string, c: PhotoCheck) => void }) {
   const { addBottle, storage, setNotice } = useStore();
@@ -361,7 +362,8 @@ function AddBottle({ onChecked }: { onChecked: (itemId: string, c: PhotoCheck) =
   };
 
   const submit = async () => {
-    if (invalid) return;
+    // Every bottle comes from a scan: its check, or (scan failed) photos for our team.
+    if (invalid || (!check && !photos.length)) return;
     setBusy(true);
     setError(null);
     const input: BottleInput = {
@@ -397,8 +399,8 @@ function AddBottle({ onChecked }: { onChecked: (itemId: string, c: PhotoCheck) =
   if (step === "closed")
     return (
       <div className="row" style={{ marginTop: 12 }}>
-        <button className="btn btn-primary" onClick={() => setStep("photos")}>📷 Scan a {plugin.viz.itemNoun}</button>
-        <button className="btn" onClick={() => { setCheck(null); setPhotos([]); setPicking(true); setAdjusting(true); setSize(String(amount.sizeDefault)); setFill("100"); setStep("details"); }}>+ Add by hand</button>
+        <button className="btn btn-primary" onClick={() => setStep("photos")}>📷 Scan a {plugin.viz.itemNoun} to add it</button>
+        <span className="subtle">Every {plugin.viz.itemNoun} is added from a scan, so we can verify it.</span>
       </div>
     );
 
@@ -422,14 +424,14 @@ function AddBottle({ onChecked }: { onChecked: (itemId: string, c: PhotoCheck) =
           <p className="muted" style={{ margin: 0 }}>Take a few photos and we'll work out which {plugin.viz.itemNoun} it is and how much is left. You confirm each step.</p>
           <PhotoPicker photos={photos} onChange={setPhotos} disabled={scanning} />
           <div className="row">
-            <button className="btn btn-primary" onClick={scan} disabled={!photos.length || scanning}>{scanning ? "Checking photos…" : "Check photos"}</button>
+            <button className="btn btn-primary" onClick={scan} disabled={!photos.length || scanning}>{scanning ? "Checking photos…" : scanFailed ? "Try the scan again" : "Check photos"}</button>
             <button className="btn" onClick={reset} disabled={scanning}>Cancel</button>
             {scanning && <span className="subtle">This can take up to a minute.</span>}
           </div>
           {scanFailed && photos.length > 0 && !scanning && (
             <div className="banner">
               The scan couldn't check these photos. You can fill in the details yourself and we'll send the photos to our team to verify by hand.{" "}
-              <button className="btn btn-sm" onClick={() => { setError(null); setCheck(null); setPicking(true); setAdjusting(true); setStep("details"); }}>Continue, our team will verify</button>
+              <button className="btn btn-sm" onClick={() => { setError(null); setCheck(null); setPicking(true); setAdjusting(true); setSize(sizeFor(catalogId, null)); setFill("100"); setStep("details"); }}>Enter it myself, send to our team</button>
             </div>
           )}
         </div>
@@ -538,12 +540,9 @@ function AddBottle({ onChecked }: { onChecked: (itemId: string, c: PhotoCheck) =
               <div className="subtle">The photo scan wasn't available, so when you add it we'll send your {photos.length} photo{photos.length > 1 ? "s" : ""} to our team to check it's the right {plugin.viz.itemNoun} with the amount you listed.</div>
             </div>
           )}
-          {!check && !photos.length && (
-            <div className="subtle">{plugin.viz.itemNoun[0]!.toUpperCase() + plugin.viz.itemNoun.slice(1)}s added by hand aren't verified. Use <b>Verify</b> on your {words.shelf} later to scan it.</div>
-          )}
           {toTeam && <TeamNote value={note} onChange={setNote} disabled={busy} />}
           <div className="row">
-            <button className="btn btn-primary" onClick={submit} disabled={!!invalid || busy || storage === "loading"}>{busy ? (toTeam ? "Saving and sending…" : "Saving…") : toTeam ? `Add and send to our team` : `Add to ${words.shelf}`}</button>
+            <button className="btn btn-primary" onClick={submit} disabled={!!invalid || busy || storage === "loading" || (!check && !photos.length)}>{busy ? (toTeam ? "Saving and sending…" : "Saving…") : toTeam ? `Add and send to our team` : `Add to ${words.shelf}`}</button>
             <button className="btn" onClick={reset}>Cancel</button>
           </div>
         </div>
